@@ -27,6 +27,10 @@ Gra działa pod adresem http://localhost:5173. Polecenie `dev` wypisuje też adr
 - **Telefon:** przyłóż palec w dowolnym miejscu i przesuwaj.
 - **Komputer:** kursor myszy albo WASD i strzałki. `E` odbiera ofertę z boku ekranu.
 
+## Telefon dziecka z Androidem
+
+Gra włącza pełny ekran po dotknięciu „Graj”, a gdy ktoś z niego wyjdzie, staje na pauzie. Strona nie może jednak wyłączyć gestów systemu ani paneli innych aplikacji. Pełną blokadę daje przypinanie aplikacji w ustawieniach zabezpieczeń Androida. Grę można też dodać do ekranu głównego z menu Chrome; otwiera się wtedy bez paska adresu.
+
 ## Zasady
 
 - Podpis zielony oznacza węża słabszego, czerwony silniejszego, a żółty równego.
@@ -45,6 +49,7 @@ Każda zmiana na `main` przechodzi testy, buduje się i trafia na GitHub Pages (
 - `src/sim`: zasady gry bez grafiki. Wszystkie liczby do strojenia są w `src/sim/config.ts`.
 - `src/render`: rysowanie w PixiJS. Cała grafika powstaje w kodzie: klasyczne skórki w `textures.ts`, gatunki węży w `creatures.ts`.
 - `src/ui`: ekrany i panele w HTML.
+- `src/guard.ts`: pełny ekran i pauza po przypadkowym wyjściu.
 - `src/audio.ts`: dźwięki syntezowane w przeglądarce.
 
 Krój pisma: Baloo 2 (licencja SIL Open Font License).

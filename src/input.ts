@@ -1,3 +1,9 @@
+/** Tak daleko od krawędzi ekranu zatrzymuje się podstawa joysticka (w pikselach). */
+const EDGE = 90;
+/** Przesuwa podstawę, ale nie bliżej krawędzi niż EDGE; jeśli gracz zaczął bliżej, zostaje tam, gdzie była. */
+const follow = (from: number, by: number, size: number) =>
+  Math.max(Math.min(from, EDGE), Math.min(Math.max(from, size - EDGE), from + by));
+
 /** Joystick pod palcem, kursor myszy albo klawiatura. Ostatnio użyte urządzenie wygrywa. */
 export class Input {
   angle: number | null = null;
@@ -30,10 +36,11 @@ export class Input {
       if (d > 8) this.angle = Math.atan2(dy, dx);
       const max = 46;
       if (d > max) {
-        // Podstawa idzie za palcem, więc zawsze można od razu zawrócić.
+        // Podstawa idzie za palcem, żeby łatwo zawrócić, ale nie ciągnie go na skraj ekranu,
+        // gdzie Android ma swoje gesty.
         const k = (d - max) / d;
-        this.ox += dx * k;
-        this.oy += dy * k;
+        this.ox = follow(this.ox, dx * k, window.innerWidth);
+        this.oy = follow(this.oy, dy * k, window.innerHeight);
         dx -= dx * k;
         dy -= dy * k;
       }

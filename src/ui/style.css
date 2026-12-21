@@ -77,6 +77,8 @@ i { font-style: normal; }
 /* przygotowanie */
 .prepare { background: #0b0d18b8; }
 .prepare .panel { border-color: #8d2a3c; background: #2a1330; }
+.pause { background: #0b0d18b8; }
+.pause p { margin: 8px 0 18px; color: var(--dim); font-weight: 500; }
 .crest { height: 74px; margin-top: -66px; }
 .crest img { width: 112px; margin-top: -22px; }
 .prepare p { margin: 8px 0 16px; color: #e6cfdf; font-weight: 500; }

@@ -196,6 +196,19 @@ export class UI {
     this.onEnter(() => on.start(pick));
   }
 
+  pause(on: { resume(): void; quit(): void }) {
+    const el = this.screen('pause', `
+      <div class="panel">
+        <h2>Pauza</h2>
+        <p>Gra poczeka na Ciebie.</p>
+        <button class="big" data-resume>Gramy dalej</button>
+        <button class="link" data-quit>Zakończ rundę</button>
+      </div>`);
+    el.querySelector<HTMLElement>('[data-resume]')!.onclick = on.resume;
+    el.querySelector<HTMLElement>('[data-quit]')!.onclick = on.quit;
+    this.onEnter(on.resume);
+  }
+
   removeHud() {
     this.root.querySelector('.hud')?.remove();
     this.h = {};

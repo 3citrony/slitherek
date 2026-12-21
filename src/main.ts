@@ -10,6 +10,7 @@ import { World, type BoosterKind, type GameEvent } from './sim/world';
 import { FONT, Renderer } from './render/renderer';
 import { UI } from './ui/ui';
 import { Input } from './input';
+import { Guard } from './guard';
 import { Sound } from './audio';
 import { load, store } from './storage';
 
@@ -22,6 +23,7 @@ const seed = () => Math.floor(Math.random() * 2 ** 31);
 
 let world: World;
 let playing = false;
+let paused = false;
 let endIn = 0;
 let lastTick = 0;
 
@@ -36,6 +38,28 @@ async function boot() {
   await renderer.init($('game'));
   const ui = new UI(renderer, $('ui'));
   const input = new Input($('game'), $('stick'));
+  const pause = () => {
+    // Losowanie mocy i odrodzenie mają własne panele i odliczanie.
+    if (!playing || paused || world.phase !== 'running') return;
+    paused = true;
+    input.release();
+    const go = () => {
+      paused = false;
+      sound.click();
+      ui.clear();
+    };
+    ui.pause({
+      resume: () => {
+        guard.enter();
+        go();
+      },
+      quit: () => {
+        go();
+        world.finish('quit');
+      },
+    });
+  };
+  const guard = new Guard(pause);
   window.addEventListener('pointerdown', () => sound.unlock());
   window.addEventListener('keydown', (e) => {
     sound.unlock();
@@ -54,6 +78,7 @@ async function boot() {
     ui.menu(save, {
       play: () => {
         sound.click();
+        guard.enter();
         prepare();
       },
       change: () => {
@@ -70,6 +95,8 @@ async function boot() {
   };
 
   const start = (booster: BoosterKind) => {
+    guard.enter();
+    paused = false;
     const up = save.upgrades;
     const u = CFG.upgrades;
     world = new World({
@@ -134,6 +161,7 @@ async function boot() {
         if (world.phase === 'dead')
           ui.death(world.killer, world.player.level, {
             revive: () => {
+              guard.enter();
               ui.clear();
               world.revive();
             },
@@ -157,6 +185,7 @@ async function boot() {
   let powerShown = false;
   let hudIn = 0;
   const frame = (dt: number) => {
+    if (paused) return renderer.draw(world, 0);
     if (playing) {
       if (input.angle !== null) world.setPlayerDirection(input.angle);
       const phase = world.phase;
@@ -173,6 +202,7 @@ async function boot() {
         input.release();
         ui.power(world.power, {
           use: () => {
+            guard.enter();
             ui.clear();
             world.startPower();
           },
