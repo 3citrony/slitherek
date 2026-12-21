@@ -1,8 +1,7 @@
 import { CFG, upgradeCost, type UpgradeId } from '../sim/config';
-import { PLAYER_SKINS } from '../sim/names';
 import type { BoosterKind, World } from '../sim/world';
 import type { Marker, Renderer } from '../render/renderer';
-import { SKINS, type MiscName } from '../render/textures';
+import { SKIN_ORDER, SKINS, type MiscName } from '../render/textures';
 import type { Save } from '../storage';
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -92,6 +91,11 @@ export class UI {
       <h1>Slitherek</h1>
       <p class="best">${save.best ? `Najlepszy wynik: poziom ${num(save.best)}` : 'Rośnij, zjadaj słabszych, uciekaj przed silniejszymi.'}${save.bossWins ? `<br>Pokonani Strażnicy: ${num(save.bossWins)}` : ''}</p>
       <label class="name">Nick <input maxlength="14" autocomplete="off" spellcheck="false" placeholder="Ty"></label>
+      <div class="look">
+        <button class="icon" data-prev aria-label="Poprzednia skórka">${ICON.prev}</button>
+        <figure><img data-look alt=""><figcaption data-lookname></figcaption></figure>
+        <button class="icon" data-next aria-label="Następna skórka">${ICON.next}</button>
+      </div>
       <div class="skins" role="radiogroup" aria-label="Skórka"></div>
       <button class="big" data-play>Graj</button>
       <div class="ups"></div>`);
@@ -102,19 +106,30 @@ export class UI {
       on.change();
     };
     const skins = el.querySelector('.skins')!;
-    for (let i = 0; i < PLAYER_SKINS; i++) {
+    const pick = (i: number) => {
+      save.skin = i;
+      SKIN_ORDER.forEach((k, j) => skins.children[j].setAttribute('aria-checked', String(k === i)));
+      const chosen = skins.children[SKIN_ORDER.indexOf(i)] as HTMLElement;
+      skins.scrollLeft = chosen.offsetLeft - (skins.clientWidth - chosen.offsetWidth) / 2;
+      el.querySelector<HTMLImageElement>('[data-look]')!.src = this.r.tex.preview(i, 560, 200);
+      el.querySelector('[data-lookname]')!.textContent = SKINS[i].name;
+    };
+    const choose = (i: number) => {
+      pick(i);
+      on.click();
+      on.change();
+    };
+    const turn = (d: number) => choose(SKIN_ORDER[(SKIN_ORDER.indexOf(save.skin) + d + SKIN_ORDER.length) % SKIN_ORDER.length]);
+    el.querySelector<HTMLElement>('[data-prev]')!.onclick = () => turn(-1);
+    el.querySelector<HTMLElement>('[data-next]')!.onclick = () => turn(1);
+    for (const i of SKIN_ORDER) {
       const b = document.createElement('button');
       b.innerHTML = `<img src="${this.r.tex.headIcon[i]}" alt="${SKINS[i].name}">`;
       b.setAttribute('role', 'radio');
-      b.setAttribute('aria-checked', String(save.skin === i));
-      b.onclick = () => {
-        save.skin = i;
-        [...skins.children].forEach((c, j) => c.setAttribute('aria-checked', String(i === j)));
-        on.click();
-        on.change();
-      };
+      b.onclick = () => choose(i);
       skins.append(b);
     }
+    pick(save.skin);
     const ups = el.querySelector('.ups')!;
     const refresh = () => {
       el.querySelector('[data-coins]')!.textContent = num(save.coins);
@@ -369,6 +384,8 @@ export class UI {
 
 const svg = (d: string) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const ICON = {
+  prev: svg('<path d="M15 5l-7 7 7 7"/>'),
+  next: svg('<path d="M9 5l7 7-7 7"/>'),
   exit: svg('<path d="M10 4H5v16h5M14 8l4 4-4 4M18 12H9"/>'),
   sound: svg('<path d="M4 9v6h4l5 4V5L8 9zM16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11"/>'),
   muted: svg('<path d="M4 9v6h4l5 4V5L8 9zM17 9.5l5 5M22 9.5l-5 5"/>'),

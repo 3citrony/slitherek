@@ -55,8 +55,13 @@ i { font-style: normal; }
 .name { display: flex; align-items: center; gap: 10px; }
 .name input { width: 190px; height: 48px; padding: 0 14px; border-radius: 12px; border: 2px solid var(--line); background: #12152b; font-size: 18px; user-select: text; -webkit-user-select: text; }
 .name input::placeholder { color: #7c86b3; }
-.skins { display: flex; gap: 6px; margin: 14px 0 20px; }
-.skins button { width: 52px; height: 52px; border-radius: 14px; border: 3px solid transparent; background: #1d2140cc; }
+.look { display: flex; align-items: center; justify-content: center; gap: 4px; width: min(420px, 100%); margin-top: 10px; }
+.look figure { flex: 1; min-width: 0; margin: 0; }
+.look img { display: block; width: 100%; height: auto; }
+.look figcaption { margin-top: -4px; font-size: 18px; }
+.skins { position: relative; flex: none; display: flex; gap: 6px; width: min(420px, 100%); margin: 8px 0 18px; padding: 2px; overflow-x: auto; scrollbar-width: none; touch-action: pan-x; }
+.skins::-webkit-scrollbar { display: none; }
+.skins button { flex: none; width: 52px; height: 52px; border-radius: 14px; border: 3px solid transparent; background: #1d2140cc; }
 .skins button[aria-checked=true] { border-color: var(--gold); background: #2c3264; }
 .skins img { width: 100%; height: 100%; object-fit: contain; transform: rotate(-90deg); display: block; }
 .ups { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; width: min(420px, 100%); margin-top: 28px; }
@@ -156,6 +161,7 @@ i { font-style: normal; }
   .best { margin-bottom: 8px; }
   .skins { margin: 8px 0 12px; }
   .ups { margin-top: 18px; }
+  .look img { height: 64px; object-fit: contain; }
   .reel { margin: 10px 0; }
   .reel img { width: 80px; }
   .ring { width: 110px; height: 110px; margin: 12px 0; }

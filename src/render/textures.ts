@@ -1,4 +1,5 @@
 import { Rectangle, Texture } from 'pixi.js';
+import { CREATURES } from './creatures';
 
 /** Cała grafika gry powstaje tutaj, z kodu. Połowa szerokości ciała w teksturze to U pikseli. */
 export const U = 56;
@@ -9,8 +10,8 @@ type Pattern = 'bands' | 'diamonds' | 'scales' | 'stripe' | 'spots';
 type Spikes = 'none' | 'thorns' | 'fins';
 interface Skin { name: string; light: string; base: string; dark: string; accent: string; pattern: Pattern; spikes: Spikes; eye: string }
 
-/** Pierwszych sześć skórek jest do wyboru dla gracza, resztę noszą tylko boty. */
-export const SKINS: Skin[] = [
+/** Klasyczne skórki: wspólny kształt, różne kolory i wzory. Gatunki z własnym kształtem są w creatures.ts. */
+const CLASSIC: Skin[] = [
   { name: 'Mięta', light: '#8dffd6', base: '#22c79a', dark: '#0b6b5c', accent: '#fff4a8', pattern: 'diamonds', spikes: 'fins', eye: '#fff07a' },
   { name: 'Koral', light: '#ffb199', base: '#ff5b4d', dark: '#8f1b3a', accent: '#ffe0b8', pattern: 'bands', spikes: 'thorns', eye: '#ffe14d' },
   { name: 'Fiolet', light: '#d6b3ff', base: '#8f52f2', dark: '#3c1a86', accent: '#7dfcff', pattern: 'scales', spikes: 'thorns', eye: '#8dffea' },
@@ -26,9 +27,25 @@ export const SKINS: Skin[] = [
 ];
 const BOSS: Skin = { name: 'Strażnik', light: '#ff6a4a', base: '#7d1024', dark: '#22040f', accent: '#ff8a2a', pattern: 'diamonds', spikes: 'thorns', eye: '#ffcf33' };
 
+/** Wszystkie skórki w kolejności zapisywanej u graczy. */
+export const SKINS: { name: string; base: string }[] = [...CLASSIC, ...CREATURES];
+/** W menu najpierw gatunki, potem klasyczne. */
+export const SKIN_ORDER = SKINS.map((_, i) => (i + CLASSIC.length) % SKINS.length);
+
 export const skinColor = (i: number) => parseInt((i < 0 ? BOSS : SKINS[i]).base.slice(1), 16);
 
-export interface SkinTextures { body: Texture; tip: Texture; head: Texture; open: Texture }
+export interface SkinTextures {
+  body: Texture;
+  tip: Texture;
+  tipScale: number;
+  head: Texture;
+  open: Texture;
+  /** Wygląd co `altEvery`-tego segmentu. */
+  alt: Texture | null;
+  altEvery: number;
+  neck: Texture | null;
+  neckScale: number;
+}
 export type MiscName =
   | 'glow' | 'food' | 'orb' | 'ring' | 'ice' | 'fire' | 'crown' | 'ghost' | 'shadow' | 'dot'
   | 'magnet' | 'speed' | 'shield' | 'level' | 'skull';
@@ -40,6 +57,8 @@ export interface Textures {
   /** Obrazki do interfejsu HTML. */
   icon: Record<MiscName, string>;
   headIcon: string[];
+  /** Cały wąż na przezroczystym tle, do podglądu w menu. */
+  preview(skin: number, width: number, height: number): string;
   floor: Texture;
 }
 
@@ -434,10 +453,11 @@ const MISC: Record<MiscName, (g: Ctx) => void> = {
 };
 
 export function makeTextures(): Textures {
-  const all = [...SKINS, BOSS];
+  const classic = [...CLASSIC, BOSS];
   const names = Object.keys(MISC) as MiscName[];
-  const cols = 8;
-  const rows = Math.ceil((all.length * 4 + names.length) / cols);
+  const cols = 12;
+  const parts = CREATURES.reduce((n, c) => n + 4 + (c.alt ? 1 : 0) + (c.neck ? 1 : 0), 0);
+  const rows = Math.ceil((classic.length * 4 + parts + names.length) / cols);
   const [atlas, g] = canvas(cols * CELL, rows * CELL);
   const source = Texture.from(atlas).source;
   source.autoGenerateMipmaps = true;
@@ -465,14 +485,37 @@ export function makeTextures(): Textures {
   };
 
   const headIcon: string[] = [];
-  const skins = all.map((s) => {
-    const body = cell((c) => drawBody(c, s))[0];
-    const tip = cell((c) => drawTip(c, s))[0];
-    const [head, icon] = cell((c) => drawHead(c, s, false));
-    const open = cell((c) => drawHead(c, s, true))[0];
+  const withIcon = (draw: (g: Ctx) => void) => {
+    const [t, icon] = cell(draw);
     headIcon.push(icon());
-    return { body, tip, head, open };
+    return t;
+  };
+  const make = (s: Skin): SkinTextures => ({
+    body: cell((c) => drawBody(c, s))[0],
+    tip: cell((c) => drawTip(c, s))[0],
+    tipScale: 1,
+    head: withIcon((c) => drawHead(c, s, false)),
+    open: cell((c) => drawHead(c, s, true))[0],
+    alt: null,
+    altEvery: 0,
+    neck: null,
+    neckScale: 1,
   });
+  const skins = CLASSIC.map(make);
+  for (const s of CREATURES)
+    skins.push({
+      body: cell((c) => s.body(c))[0],
+      tip: cell((c) => s.tail(c))[0],
+      tipScale: s.tailScale ?? 1,
+      head: withIcon((c) => s.head(c, false)),
+      open: cell((c) => s.head(c, true))[0],
+      alt: s.alt ? cell((c) => s.alt!(c))[0] : null,
+      altEvery: s.altEvery ?? 0,
+      neck: s.neck ? cell((c) => s.neck!(c))[0] : null,
+      neckScale: s.neckScale ?? 1,
+    });
+  const boss = make(BOSS);
+  headIcon.pop();
   const misc = {} as Record<MiscName, Texture>;
   const icon = {} as Record<MiscName, string>;
   for (const n of names) {
@@ -497,7 +540,52 @@ export function makeTextures(): Textures {
   const floor = Texture.from(fc);
   floor.source.autoGenerateMipmaps = true;
 
-  const boss = skins.pop()!;
-  headIcon.pop();
-  return { skins, boss, misc, icon, headIcon, floor };
+  const preview = (skin: number, width: number, height: number) => {
+    const [c, p] = canvas(width, height);
+    const r = height * 0.135;
+    const n = Math.floor((width - r * 5) / (r * 0.76));
+    const at = (k: number): [number, number] => [width - r * 2.3 - k * r * 0.76, height * 0.395 + Math.sin(k * 0.42 + 0.3) * height * 0.13];
+    paintSnake(skins[skin], n, at, r, (t, x, y, sx, sy, rot) => {
+      const f = t.frame;
+      p.save();
+      p.translate(x, y);
+      p.rotate(rot);
+      p.scale(sx, sy);
+      p.drawImage(atlas, f.x, f.y, CELL, CELL, -C, -C, CELL, CELL);
+      p.restore();
+    });
+    return c.toDataURL();
+  };
+
+  return { skins, boss, misc, icon, headIcon, preview, floor };
+}
+
+/** Wspólna kolejność i proporcje części węża dla gry i podglądu; `at(0)` to głowa. */
+export function paintSnake(
+  skin: SkinTextures,
+  n: number,
+  at: (i: number) => [number, number],
+  r: number,
+  draw: (t: Texture, x: number, y: number, sx: number, sy: number, rot: number, i: number) => void,
+  headAngle?: number,
+  open = false,
+) {
+  const scale = r / U;
+  for (let i = n - 1; i >= 1; i--) {
+    const [x, y] = at(i);
+    const [px, py] = at(i - 1);
+    const rot = Math.atan2(py - y, px - x);
+    const taper = Math.min(1, 0.32 + ((n - 1 - i) / (n * 0.35)) * 0.68);
+    if (i === n - 1) {
+      const k = scale * taper * skin.tipScale;
+      draw(skin.tip, x, y, Math.max(k, scale * 0.7), k, rot, i);
+      continue;
+    }
+    if (i === 2 && skin.neck) draw(skin.neck, x, y, scale * skin.neckScale, scale * skin.neckScale, rot, i);
+    const t = skin.alt && i % skin.altEvery === 0 ? skin.alt : skin.body;
+    draw(t, x, y, scale * Math.max(taper, 0.7), scale * taper, rot, i);
+  }
+  const [hx, hy] = at(0);
+  const [nx, ny] = at(1);
+  draw(open ? skin.open : skin.head, hx, hy, scale * 1.22, scale * 1.22, headAngle ?? Math.atan2(hy - ny, hx - nx), 0);
 }

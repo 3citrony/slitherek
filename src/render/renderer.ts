@@ -1,7 +1,7 @@
 import { Application, BitmapText, Container, Graphics, Sprite, Texture, TilingSprite } from 'pixi.js';
 import type { GameEvent, World } from '../sim/world';
 import type { Snake } from '../sim/snake';
-import { makeTextures, skinColor, U, type SkinTextures, type Textures } from './textures';
+import { makeTextures, paintSnake, skinColor, U, type SkinTextures, type Textures } from './textures';
 
 export const FONT = 'Baloo 2';
 
@@ -246,7 +246,8 @@ export class Renderer {
     const leader = w.leader();
     const order = w.snakes.filter((s) => s.alive).sort((a, b) => a.level - b.level);
     if (w.boss.alive) order.push(w.boss);
-    for (const s of order) this.snake(w, s, inView, S);
+    // W tle menu nie ma węża gracza: jest tam jego podgląd.
+    for (const s of order) if (this.names || s !== w.player) this.snake(w, s, inView, S);
     this.bodies.end();
     this.shadows.end();
 
@@ -313,20 +314,20 @@ export class Renderer {
     else if (s === w.boss && w.bossDash > 0) tint = 0xffb0a0;
     const blink = s.invulnT > 0 && s.level > 0 ? 0.7 + 0.3 * Math.sin(this.time * 18) : 1;
 
-    for (let i = s.n - 1; i >= 1; i--) {
-      const x = s.sx[i];
-      const y = s.sy[i];
-      if (!inView(x, y, s.r * 2)) continue;
-      const taper = Math.min(1, 0.32 + ((s.n - 1 - i) / (s.n * 0.35)) * 0.68);
-      if (i % 2) this.shadows.next(m.shadow, x + s.r * 0.2, y + s.r * 0.35, (s.r / 62) * taper);
-      const rot = Math.atan2(s.sy[i - 1] - y, s.sx[i - 1] - x);
-      const sp = this.bodies.next(i === s.n - 1 ? skin.tip : skin.body, x, y, scale, rot, tint, blink);
-      sp.scale.set(scale * Math.max(taper, 0.7), scale * taper);
-    }
-    if (!inView(s.x, s.y, s.r * 3)) return;
-    this.shadows.next(m.shadow, s.x + s.r * 0.2, s.y + s.r * 0.4, s.r / 54);
-    if (s.speedT > 0 && s.frozenT <= 0) this.bodies.next(m.glow, s.x, s.y, s.r / 26, 0, 0x8fdcff, 0.75);
-    this.bodies.next(this.mouthOpen(w, s) ? skin.open : skin.head, s.x, s.y, scale * 1.22, s.angle, tint, blink);
+    const visible = inView(s.x, s.y, s.r * 3);
+    paintSnake(
+      skin, s.n, (i) => [s.sx[i], s.sy[i]], s.r,
+      (t, x, y, sx, sy, rot, i) => {
+        if (!inView(x, y, s.r * 3)) return;
+        if (i === 0) {
+          this.shadows.next(m.shadow, x + s.r * 0.2, y + s.r * 0.4, s.r / 54);
+          if (s.speedT > 0 && s.frozenT <= 0) this.bodies.next(m.glow, x, y, s.r / 26, 0, 0x8fdcff, 0.75);
+        } else if (i % 2) this.shadows.next(m.shadow, x + s.r * 0.2, y + s.r * 0.35, (s.r / 62) * Math.min(1, sy / scale));
+        this.bodies.next(t, x, y, 1, rot, tint, blink).scale.set(sx, sy);
+      },
+      s.angle, visible && this.mouthOpen(w, s),
+    );
+    if (!visible) return;
     if (s.shieldT > 0) {
       const a = s.shieldT < 3 ? 0.45 + 0.45 * Math.sin(this.time * 14) : 0.9;
       this.fx.next(m.ring, s.x, s.y, s.r / 42, 0, 0x66e0ff, a);

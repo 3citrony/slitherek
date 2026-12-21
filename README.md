@@ -43,7 +43,7 @@ Każda zmiana na `main` przechodzi testy, buduje się i trafia na GitHub Pages (
 ## Kod
 
 - `src/sim`: zasady gry bez grafiki. Wszystkie liczby do strojenia są w `src/sim/config.ts`.
-- `src/render`: rysowanie w PixiJS. Cała grafika powstaje w kodzie, w `textures.ts`.
+- `src/render`: rysowanie w PixiJS. Cała grafika powstaje w kodzie: klasyczne skórki w `textures.ts`, gatunki węży w `creatures.ts`.
 - `src/ui`: ekrany i panele w HTML.
 - `src/audio.ts`: dźwięki syntezowane w przeglądarce.
 

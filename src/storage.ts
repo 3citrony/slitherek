@@ -1,6 +1,6 @@
 import type { UpgradeId } from './sim/config';
 import { CFG } from './sim/config';
-import { PLAYER_SKINS } from './sim/names';
+import { SKIN_COUNT } from './sim/names';
 
 export interface Save {
   name: string;
@@ -27,7 +27,7 @@ export function load(): Save {
     const d = JSON.parse(localStorage.getItem(KEY) ?? 'null');
     if (!d || typeof d !== 'object') return s;
     s.name = typeof d.name === 'string' ? d.name.slice(0, 14) : '';
-    s.skin = int(d.skin, PLAYER_SKINS - 1);
+    s.skin = int(d.skin, SKIN_COUNT - 1);
     s.coins = int(d.coins, 1e9);
     s.best = int(d.best, CFG.maxLevel);
     s.bossWins = int(d.bossWins, 1e6);
