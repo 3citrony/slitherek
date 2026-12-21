@@ -8,7 +8,15 @@ export const CFG = {
   move: { base: 230, perRadius: 1.2, boost: 1.6, turnSmall: 5.2, turnBig: 2.6, turnBigRadius: 80 },
   body: { spacing: 0.8, trailStep: 8, regrowBase: 40, regrowRel: 0.06 },
 
-  food: { count: 500, radius: 13 },
+  food: {
+    count: 500, radius: 13,
+    big: 13, // ile z nich to duże gwiazdki
+    bigValue: 8, // ile zwykłych gwiazdek jest warta duża dla gracza
+    bigValueBot: 3, // boty dostają mniej, inaczej na starcie uciekają graczowi
+    bigRadius: 34,
+    clustered: 0.12, // część zwykłych, która pojawia się w skupisku wokół dużej
+    spread: 105, // promień skupiska
+  },
   maxLevel: 9999,
   orb: { max: 480, life: 25, perKillMax: 28 },
 

@@ -10,13 +10,14 @@ export type PowerKind = 'ice' | 'fire';
 export type Phase = 'running' | 'power' | 'dead' | 'over';
 export type EndReason = 'time' | 'death' | 'boss' | 'quit';
 
-export interface Food { x: number; y: number; phase: number }
+export interface Food { x: number; y: number; phase: number; big?: boolean }
 export interface Orb { x: number; y: number; r: number; value: number; skin: number; life: number }
 export interface Item { x: number; y: number; kind: ItemKind }
 export interface Shot { x: number; y: number; vx: number; vy: number; life: number; kind: PowerKind }
 
 export type GameEvent =
-  | { type: 'eat'; x: number; y: number; big: boolean }
+  /** `gain`: poziomy z dużej gwiazdki. */
+  | { type: 'eat'; x: number; y: number; big: boolean; gain?: number }
   | { type: 'kill'; x: number; y: number; r: number; skin: number; byPlayer: boolean; victim: string }
   | { type: 'cut'; x: number; y: number; r: number; skin: number; byPlayer: boolean; ofPlayer: boolean }
   | { type: 'pickup'; x: number; y: number; kind: ItemKind | BoosterKind }
@@ -98,7 +99,11 @@ export class World {
     this.snakes.push(p);
     if (this.autopilot) p.brain = this.makeBrain('hunter', 0);
 
-    for (let i = 0; i < CFG.food.count; i++) this.foods.push({ ...this.randomPoint(40), phase: this.rng() * 6 });
+    for (let i = 0; i < CFG.food.count; i++) {
+      const f: Food = { x: 0, y: 0, phase: this.rng() * 6, big: i < CFG.food.big };
+      this.placeFood(f);
+      this.foods.push(f);
+    }
     const kinds: ItemKind[] = ['magnet', 'speed', 'magnet', 'speed', 'shield'];
     for (let i = 0; i < CFG.items.count; i++) this.items.push({ ...this.randomPoint(120), kind: kinds[i % kinds.length] });
 
@@ -129,6 +134,20 @@ export class World {
   randomPoint(margin: number) {
     const h = this.half - margin;
     return { x: (this.rng() * 2 - 1) * h, y: (this.rng() * 2 - 1) * h };
+  }
+
+  /** Duże gwiazdki lądują gdziekolwiek, część zwykłych zbiera się wokół nich. */
+  private placeFood(f: Food) {
+    const c = CFG.food;
+    Object.assign(f, this.randomPoint(40));
+    if (f.big || this.rng() >= c.clustered) return;
+    // Duże są zawsze na początku listy.
+    const near = this.foods[Math.floor(this.rng() * c.big)];
+    if (!near?.big) return;
+    const a = this.rng() * Math.PI * 2;
+    const d = c.bigRadius + this.rng() * (c.spread - c.bigRadius);
+    f.x = this.inside(near.x + Math.cos(a) * d);
+    f.y = this.inside(near.y + Math.sin(a) * d);
   }
 
   private placeBot(s: Snake, level: number) {
@@ -377,10 +396,11 @@ export class World {
         const dy = s.y - f.y;
         if (dx > range || dx < -range || dy > range || dy < -range) continue;
         const d = Math.hypot(dx, dy);
-        if (d < mouth + CFG.food.radius) {
-          s.level += foodValue(s.level, this.elapsed);
-          if (isP) this.events.push({ type: 'eat', x: f.x, y: f.y, big: false });
-          Object.assign(f, this.randomPoint(40));
+        if (d < mouth + (f.big ? CFG.food.bigRadius : CFG.food.radius)) {
+          const gain = foodValue(s.level, this.elapsed) * (!f.big ? 1 : isP ? CFG.food.bigValue : CFG.food.bigValueBot);
+          s.level += gain;
+          if (isP) this.events.push({ type: 'eat', x: f.x, y: f.y, big: !!f.big, gain: f.big ? gain : undefined });
+          this.placeFood(f);
         } else if (d < range) {
           f.x += (dx / d) * pull * dt;
           f.y += (dy / d) * pull * dt;

@@ -111,7 +111,9 @@ export function think(w: World, s: Snake, dt: number) {
       consider(t.sx[t.n - 2], t.sy[t.n - 2], t.level * 0.02 + meal);
     }
   }
-  for (const f of w.foods) consider(f.x, f.y, meal);
+  // Boty nie doceniają dużych gwiazdek, żeby więcej zostało dla gracza.
+  const bigTaste = s === w.player ? CFG.food.bigValue : 1;
+  for (const f of w.foods) consider(f.x, f.y, f.big ? meal * bigTaste : meal);
   for (const i of w.items) consider(i.x, i.y, meal * 2.5);
 
   if (bestScore > 0) s.targetAngle = toward(s, gx, gy);

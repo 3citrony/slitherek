@@ -37,6 +37,7 @@ Gra włącza pełny ekran po dotknięciu „Graj”, a gdy ktoś z niego wyjdzie
 - Głowa silniejszego zjada słabszego w całości. Ugryzienie w ciało odcina słabszemu ogon.
 - Ciało silniejszego węża tylko odpycha, zabija jego głowa.
 - Przy 1:20 losujesz moc: lód zamraża, ogień odbiera poziomy.
+- Duża gwiazdka daje tyle poziomów co osiem zwykłych i często leży w skupisku mniejszych.
 - Raz na rundę można się odrodzić z zachowanym poziomem.
 - Na poziomie 4000 na arenę wchodzi Strażnik. Ugryź go 5 razy w tylną część ciała i omijaj głowę.
 

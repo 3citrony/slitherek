@@ -127,6 +127,29 @@ describe('walka', () => {
   });
 });
 
+describe('gwiazdki', () => {
+  it('duża daje wielokrotność zwykłej i odradza się jako duża', () => {
+    const gain = (big: boolean) => {
+      const w = empty();
+      w.foods = [{ x: w.player.x, y: w.player.y, phase: 0, big }];
+      const before = w.player.level;
+      w.step(1 / 60);
+      expect(w.foods[0].big).toBe(big);
+      return w.player.level - before;
+    };
+    expect(gain(true) / gain(false)).toBeCloseTo(CFG.food.bigValue, 1);
+  });
+
+  it('część zwykłych leży w skupiskach wokół dużych, a wszystkie na arenie', () => {
+    const w = new World({ seed: 5, name: 'T', skin: 0 });
+    const big = w.foods.filter((f) => f.big);
+    expect(big).toHaveLength(CFG.food.big);
+    const near = w.foods.filter((f) => !f.big && big.some((b) => Math.hypot(b.x - f.x, b.y - f.y) <= CFG.food.spread));
+    expect(near.length).toBeGreaterThan(CFG.food.count * CFG.food.clustered * 0.7);
+    expect(w.foods.every((f) => Math.abs(f.x) < w.half && Math.abs(f.y) < w.half)).toBe(true);
+  });
+});
+
 describe('wzmocnienia i moce', () => {
   it('magnes przyciąga jedzenie z daleka', () => {
     const w = empty();

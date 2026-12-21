@@ -118,7 +118,10 @@ export class Renderer {
     for (const e of events) {
       switch (e.type) {
         case 'eat':
-          this.burst(e.x, e.y, e.big ? 5 : 3, 0x9ff5ff, e.big ? 9 : 6, 130);
+          if (e.gain) {
+            this.burst(e.x, e.y, 14, 0x9ff5ff, 11, 240);
+            this.popups.push({ x: e.x, y: e.y, life: 0.9, ghost: false, text: `+${Math.round(e.gain)}`, color: 0x9ff5ff, size: 26 });
+          } else this.burst(e.x, e.y, e.big ? 5 : 3, 0x9ff5ff, e.big ? 9 : 6, 130);
           break;
         case 'kill':
           this.burst(e.x, e.y, 22, skinColor(e.skin), e.r * 0.4, 380);
@@ -217,10 +220,12 @@ export class Renderer {
 
     this.food.begin();
     const fs = 0.29 * Math.max(1, 0.5 / z);
-    for (const f of w.foods) {
-      if (!inView(f.x, f.y, 40)) continue;
+    // Od końca: duże gwiazdki są na początku listy, więc trafiają na wierzch.
+    for (let i = w.foods.length - 1; i >= 0; i--) {
+      const f = w.foods[i];
+      if (!inView(f.x, f.y, 90)) continue;
       const t = this.time * 3 + f.phase;
-      this.food.next(m.food, f.x, f.y, fs * (1 + Math.sin(t) * 0.12), Math.sin(t * 0.4) * 0.5);
+      this.food.next(m.food, f.x, f.y, (f.big ? fs * 2.9 : fs) * (1 + Math.sin(t) * 0.12), Math.sin(t * 0.4) * 0.5);
     }
     this.food.end();
 
