@@ -44,6 +44,7 @@ async function boot() {
 
   const demo = () => {
     world = new World({ seed: seed(), name: 'Slitherek', skin: save.skin, autopilot: true, startLevel: 300 });
+    renderer.names = false;
     renderer.reset(world);
   };
 
@@ -84,6 +85,7 @@ async function boot() {
     endIn = 0;
     lastTick = 0;
     playing = true;
+    renderer.names = true;
     renderer.reset(world);
     ui.showHud(save, {
       quit: () => world.finish('quit'),

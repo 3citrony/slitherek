@@ -1,0 +1,44 @@
+# Slitherek
+
+Gra w przeglądarce: rośnij, zjadaj słabszych, uciekaj przed silniejszymi i pokonaj Strażnika. Runda trwa 2:40. Przeciwnikami są boty, więc serwer nie jest potrzebny.
+
+## Uruchomienie
+
+Wymagany jest Node.js 20 lub nowszy.
+
+```
+npm install
+npm run dev
+```
+
+Gra działa pod adresem http://localhost:5173. Polecenie `dev` wypisuje też adres w sieci lokalnej, który można otworzyć na telefonie podłączonym do tego samego Wi-Fi.
+
+| Polecenie | Działanie |
+| --- | --- |
+| `npm run build` | Gotowa gra w folderze `dist`, do wgrania na dowolny hosting statyczny |
+| `npm run preview` | Podgląd zbudowanej wersji |
+| `npm test` | Testy zasad gry |
+| `npm run balance` | Symulacja wielu rund i raport balansu |
+
+## Sterowanie
+
+- **Telefon:** przyłóż palec w dowolnym miejscu i przesuwaj.
+- **Komputer:** kursor myszy albo WASD i strzałki. `E` odbiera ofertę z boku ekranu.
+
+## Zasady
+
+- Podpis zielony oznacza węża słabszego, czerwony silniejszego, a żółty równego.
+- Głowa silniejszego zjada słabszego w całości. Ugryzienie w ciało odcina słabszemu ogon.
+- Ciało silniejszego węża tylko odpycha, zabija jego głowa.
+- Przy 1:20 losujesz moc: lód zamraża, ogień odbiera poziomy.
+- Raz na rundę można się odrodzić z zachowanym poziomem.
+- Na poziomie 4000 na arenę wchodzi Strażnik. Ugryź go 5 razy w tylną część ciała i omijaj głowę.
+
+## Kod
+
+- `src/sim`: zasady gry bez grafiki. Wszystkie liczby do strojenia są w `src/sim/config.ts`.
+- `src/render`: rysowanie w PixiJS. Cała grafika powstaje w kodzie, w `textures.ts`.
+- `src/ui`: ekrany i panele w HTML.
+- `src/audio.ts`: dźwięki syntezowane w przeglądarce.
+
+Krój pisma: Baloo 2 (licencja SIL Open Font License).

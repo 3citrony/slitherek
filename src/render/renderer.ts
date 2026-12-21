@@ -44,6 +44,8 @@ export class Renderer {
   readonly app = new Application();
   tex!: Textures;
   zoom = 0.6;
+  /** Podpisy i korona; wyłączone w tle menu, gdzie zasłaniałyby formularz. */
+  names = true;
   leaderMark: Marker = { x: 0, y: 0, angle: 0, visible: false };
   bossMark: Marker = { x: 0, y: 0, angle: 0, visible: false };
 
@@ -274,6 +276,7 @@ export class Renderer {
     this.particles = this.particles.filter((q) => q.life > 0);
     this.fx.end();
 
+    this.labelLayer.visible = this.names;
     const toScreen = (x: number, y: number) => [this.world.x + x * z, this.world.y + y * z] as const;
     for (const s of order) {
       if (!inView(s.x, s.y, s.r * 3)) continue;
@@ -380,6 +383,6 @@ export class Renderer {
     out.visible = true;
     out.angle = a;
     out.x = width / 2 + Math.cos(a) * width * 0.4;
-    out.y = height / 2 + Math.sin(a) * height * 0.3;
+    out.y = Math.max(200, height / 2 + Math.sin(a) * height * 0.3);
   }
 }
