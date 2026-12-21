@@ -2,6 +2,8 @@
 
 Gra w przeglądarce: rośnij, zjadaj słabszych, uciekaj przed silniejszymi i pokonaj Strażnika. Runda trwa 2:40. Przeciwnikami są boty, więc serwer nie jest potrzebny.
 
+Zagraj: https://3citrony.github.io/slitherek/
+
 ## Uruchomienie
 
 Wymagany jest Node.js 20 lub nowszy.
@@ -33,6 +35,10 @@ Gra działa pod adresem http://localhost:5173. Polecenie `dev` wypisuje też adr
 - Przy 1:20 losujesz moc: lód zamraża, ogień odbiera poziomy.
 - Raz na rundę można się odrodzić z zachowanym poziomem.
 - Na poziomie 4000 na arenę wchodzi Strażnik. Ugryź go 5 razy w tylną część ciała i omijaj głowę.
+
+## Publikacja
+
+Każda zmiana na `main` przechodzi testy, buduje się i trafia na GitHub Pages (`.github/workflows/pages.yml`). W ustawieniach repozytorium Pages musi mieć źródło „GitHub Actions”.
 
 ## Kod
 
