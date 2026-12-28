@@ -1,7 +1,7 @@
 import { example, LESSONS, LETTERS, lower } from './sim/alphabet';
 import type { Sound } from './audio';
 
-/** Kawałek wypowiedzi: nagranie o danym id, a gdy go nie ma, tekst dla syntezatora. */
+/** Kawałek wypowiedzi: nagranie o danym id, a gdy nie da się go odtworzyć, tekst dla syntezatora. */
 export interface Part { id: string; text: string }
 
 const PROMPTS: Record<string, string> = {
@@ -32,12 +32,16 @@ export const SCRIPT: { title: string; note: string; items: { part: Part; label: 
     items: LETTERS.map((l) => ({ part: P.sound(l.id), label: `${l.id} (${example(l)})` })),
   },
   { title: 'Zwroty', note: '', items: Object.keys(PROMPTS).map((k) => ({ part: P.prompt(k), label: PROMPTS[k] })) },
-  { title: 'Przykłady', note: 'Można pominąć: całe wyrazy syntezator zwykle czyta dobrze.', items: LETTERS.map((l) => ({ part: P.example(l.id), label: example(l) })) },
+  { title: 'Przykłady', note: 'Można pominąć: całe wyrazy wbudowany głos czyta dobrze.', items: LETTERS.map((l) => ({ part: P.example(l.id), label: example(l) })) },
   {
     title: 'Słowa do układania', note: 'Też można pominąć.',
     items: LESSONS.flatMap((l) => l.words).map((w) => ({ part: P.word(w.text), label: lower(w.text) })),
   },
 ];
+
+/** Plik wbudowanego głosu w public/voice. Polskie litery zapisane kodem, bo nazwy muszą być w ASCII. */
+export const voiceFile = (id: string) =>
+  `${[...id].map((c) => (/[a-z0-9]/i.test(c) ? c : c === ':' ? '-' : `_${c.charCodeAt(0).toString(16)}`)).join('')}.mp3`;
 
 const open = () =>
   new Promise<IDBDatabase>((ok, no) => {
@@ -47,10 +51,15 @@ const open = () =>
     r.onerror = () => no(r.error);
   });
 
-/** Głos gry: nagrania rodzica z pamięci telefonu, w zapasie polski syntezator. */
+/**
+ * Głos gry: nagrania rodzica, potem głos wbudowany w grę. Syntezator urządzenia jest tylko na wypadek,
+ * gdyby plik się nie pobrał: w zainstalowanej grze na Androidzie potrafi milczeć albo nie podać listy głosów.
+ */
 export class Voice {
   muted = false;
   private clips = new Map<string, Blob>();
+  /** Pobrane pliki wbudowanego głosu. */
+  private built = new Map<string, ArrayBuffer>();
   private ready = new Map<string, { buf: AudioBuffer; from: number; dur: number }>();
   private db: IDBDatabase | null = null;
   private queued: Part[] | null = null;
@@ -65,7 +74,7 @@ export class Voice {
     const find = () => {
       const all = speechSynthesis.getVoices();
       if (!all.length) return;
-      const pl = all.filter((v) => /^pl\b/i.test(v.lang.replace('_', '-')));
+      const pl = all.filter((v) => /^(pl|pol)\b/i.test(v.lang.replace('_', '-')));
       this.speaker = pl.find((v) => v.localService) ?? pl[0] ?? null;
       this.hasPolish = pl.length > 0;
     };
@@ -73,6 +82,20 @@ export class Voice {
       find();
       speechSynthesis.addEventListener?.('voiceschanged', find);
     } else this.hasPolish = false;
+  }
+
+  /** Pobiera wbudowany głos z góry, żeby polecenia nie czekały na sieć. */
+  async fetchBuilt() {
+    await Promise.all(SCRIPT.flatMap((g) => g.items).map(({ part }) => this.fetchOne(part.id).catch(() => {})));
+  }
+  private async fetchOne(id: string) {
+    const old = this.built.get(id);
+    if (old) return old;
+    const r = await fetch(`./voice/${voiceFile(id)}`);
+    if (!r.ok) throw new Error(`głos ${id}: ${r.status}`);
+    const b = await r.arrayBuffer();
+    this.built.set(id, b);
+    return b;
   }
 
   async load() {
@@ -98,7 +121,7 @@ export class Voice {
   }
   /** Czy dziecko usłyszy tę głoskę; jeśli nie, literę trzeba pokazać. */
   audible(l: string) {
-    return !this.muted && (this.has(P.sound(l).id) || this.hasPolish === true);
+    return !this.muted && (this.has(P.sound(l).id) || this.built.has(P.sound(l).id) || this.hasPolish === true);
   }
 
   /** Zapisuje nagranie; false, gdy telefon nie pozwolił na zapis. */
@@ -141,15 +164,9 @@ export class Voice {
 
   private async run(parts: Part[], turn: number) {
     this.busy = true;
-    for (let i = 0; i < parts.length && turn === this.turn; ) {
-      if (this.has(parts[i].id)) {
-        await this.play(parts[i++].id, turn).catch(() => {});
-        continue;
-      }
-      // Sąsiednie teksty czytane razem brzmią płynniej.
-      const text: string[] = [];
-      while (i < parts.length && !this.has(parts[i].id)) text.push(parts[i++].text);
-      await this.speak(text.join(' '));
+    for (const p of parts) {
+      if (turn !== this.turn) return;
+      await this.play(p.id, turn).catch(() => this.speak(p.text, turn));
     }
     if (turn !== this.turn) return;
     this.busy = false;
@@ -158,9 +175,10 @@ export class Voice {
     if (q) void this.run(q, turn);
   }
 
-  private speak(text: string) {
+  private speak(text: string, turn: number) {
     return new Promise<void>((ok) => {
-      if (!this.hasPolish) return ok();
+      // Nieznana lista głosów to nie to samo co brak polskiego: wtedy też próbujemy.
+      if (this.hasPolish === false || turn !== this.turn) return ok();
       const u = new SpeechSynthesisUtterance(text);
       u.lang = 'pl-PL';
       if (this.speaker) u.voice = this.speaker;
@@ -176,11 +194,17 @@ export class Voice {
     });
   }
 
+  private async source(id: string) {
+    const mine = this.clips.get(id);
+    // Dekodowanie zabiera bufor, stąd kopia.
+    return mine ? mine.arrayBuffer() : (await this.fetchOne(id)).slice(0);
+  }
+
   private async play(id: string, turn: number) {
     const ctx = this.sound.unlock();
     let c = this.ready.get(id);
     if (!c) {
-      const buf = await ctx.decodeAudioData(await this.clips.get(id)!.arrayBuffer());
+      const buf = await ctx.decodeAudioData(await this.source(id));
       c = { buf, ...trim(buf) };
       this.ready.set(id, c);
     }
