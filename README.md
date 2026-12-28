@@ -1,6 +1,6 @@
 # Slitherek
 
-Gra w przeglądarce: rośnij, zjadaj słabszych, uciekaj przed silniejszymi i pokonaj Strażnika. Runda trwa 2:40. Przeciwnikami są boty, więc serwer nie jest potrzebny.
+Gra w przeglądarce w dwóch trybach. **Literki** uczą alfabetu: wąż zjada literę, o którą prosi głos. Ukończona wyprawa daje bilet na jedną rundę **Areny**: rośnij, zjadaj słabszych, uciekaj przed silniejszymi i pokonaj Strażnika. Serwer nie jest potrzebny.
 
 Zagraj: https://3citrony.github.io/slitherek/
 
@@ -29,9 +29,17 @@ Gra działa pod adresem http://localhost:5173. Polecenie `dev` wypisuje też adr
 
 ## Telefon dziecka z Androidem
 
-Gra włącza pełny ekran po dotknięciu „Graj”, a gdy ktoś z niego wyjdzie, staje na pauzie. Strona nie może jednak wyłączyć gestów systemu ani paneli innych aplikacji. Pełną blokadę daje przypinanie aplikacji w ustawieniach zabezpieczeń Androida. Grę można też dodać do ekranu głównego z menu Chrome; otwiera się wtedy bez paska adresu.
+Gra włącza pełny ekran po wybraniu trybu, a gdy ktoś z niego wyjdzie, staje na pauzie. Strona nie może jednak wyłączyć gestów systemu ani paneli innych aplikacji. Pełną blokadę daje przypinanie aplikacji w ustawieniach zabezpieczeń Androida. Grę można też dodać do ekranu głównego z menu Chrome; otwiera się wtedy bez paska adresu, a w menu i na pauzie ma przycisk „Wyjdź z gry”.
 
-## Zasady
+## Literki
+
+- Wyprawa uczy trzech liter: poznaj, znajdź wśród innych, ułóż słowo, nakarm Strażnika. Nie ma zegara ani przegranej.
+- 11 wypraw obejmuje cały alfabet, najpierw wielkimi literami, potem małymi. Mylone litery wracają częściej.
+- Bilet przepada po 30 sekundach rundy albo gdy runda się skończy.
+- **Panel rodzica:** przytrzymaj logo w menu przez 3 sekundy. Są tam postępy, wybór wyprawy, nagrywanie głosu i arena bez biletu.
+- Nagrania zostają w pamięci przeglądarki. Bez nich mówi polski syntezator, a gdy go nie ma, litera jest pokazana na ekranie.
+
+## Zasady areny
 
 - Podpis zielony oznacza węża słabszego, czerwony silniejszego, a żółty równego.
 - Głowa silniejszego zjada słabszego w całości. Ugryzienie w ciało odcina słabszemu ogon.
@@ -48,9 +56,11 @@ Każda zmiana na `main` przechodzi testy, buduje się i trafia na GitHub Pages (
 ## Kod
 
 - `src/sim`: zasady gry bez grafiki. Wszystkie liczby do strojenia są w `src/sim/config.ts`.
+- `src/sim/alphabet.ts`: litery, słowa i kolejność wypraw. `src/sim/letters.ts`: przebieg wyprawy.
+- `src/voice.ts`: głos, nagrania i syntezator.
 - `src/render`: rysowanie w PixiJS. Cała grafika powstaje w kodzie: klasyczne skórki w `textures.ts`, gatunki węży w `creatures.ts`.
-- `src/ui`: ekrany i panele w HTML.
-- `src/guard.ts`: pełny ekran i pauza po przypadkowym wyjściu.
+- `src/ui`: ekrany i panele w HTML, tryb literek w `letters.ts`.
+- `src/guard.ts`: pełny ekran, pauza po przypadkowym wyjściu i zamykanie zainstalowanej gry. Nie dopisuj tu wpisów do historii: przeglądarka nie pozwoli wtedy grze się zamknąć.
 - `src/audio.ts`: dźwięki syntezowane w przeglądarce.
 
 Krój pisma: Baloo 2 (licencja SIL Open Font License).

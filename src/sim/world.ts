@@ -41,12 +41,14 @@ export interface WorldOptions {
   /** Graczem steruje komputer: tło menu i testy balansu. */
   autopilot?: boolean;
   bots?: number;
+  /** Połowa boku areny. */
+  half?: number;
 }
 
 export interface Standing { name: string; level: number; skin: number; isPlayer: boolean }
 
 export class World {
-  readonly half = CFG.arenaHalf;
+  readonly half: number;
   readonly rng: Rng;
   phase: Phase = 'running';
   endReason: EndReason = 'time';
@@ -83,6 +85,7 @@ export class World {
   private autopilot: boolean;
 
   constructor(opts: WorldOptions) {
+    this.half = opts.half ?? CFG.arenaHalf;
     this.rng = makeRng(opts.seed);
     this.itemMul = opts.itemMul ?? 1;
     this.autopilot = !!opts.autopilot;
