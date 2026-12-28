@@ -28,7 +28,7 @@ export const P = {
 /** Wszystko, co można nagrać, w kolejności ważności. */
 export const SCRIPT: { title: string; note: string; items: { part: Part; label: string }[] }[] = [
   {
-    title: 'Dźwięki liter', note: 'Najważniejsze. Powiedz głoskę, nie nazwę: „mmm”, a nie „em”.',
+    title: 'Nazwy liter', note: 'Najważniejsze. Powiedz nazwę litery, na przykład „em”.',
     items: LETTERS.map((l) => ({ part: P.sound(l.id), label: `${l.id} (${example(l)})` })),
   },
   { title: 'Zwroty', note: '', items: Object.keys(PROMPTS).map((k) => ({ part: P.prompt(k), label: PROMPTS[k] })) },
@@ -42,6 +42,9 @@ export const SCRIPT: { title: string; note: string; items: { part: Part; label: 
 /** Plik wbudowanego głosu w public/voice. Polskie litery zapisane kodem, bo nazwy muszą być w ASCII. */
 export const voiceFile = (id: string) =>
   `${[...id].map((c) => (/[a-z0-9]/i.test(c) ? c : c === ':' ? '-' : `_${c.charCodeAt(0).toString(16)}`)).join('')}.mp3`;
+
+/** Podbij po podmianie plików, żeby telefon nie odtwarzał starych z pamięci podręcznej. */
+const VOICE = 2;
 
 const open = () =>
   new Promise<IDBDatabase>((ok, no) => {
@@ -91,7 +94,7 @@ export class Voice {
   private async fetchOne(id: string) {
     const old = this.built.get(id);
     if (old) return old;
-    const r = await fetch(`./voice/${voiceFile(id)}`);
+    const r = await fetch(`./voice/${voiceFile(id)}?v=${VOICE}`);
     if (!r.ok) throw new Error(`głos ${id}: ${r.status}`);
     const b = await r.arrayBuffer();
     this.built.set(id, b);
@@ -119,7 +122,7 @@ export class Voice {
   get recorded() {
     return this.clips.size;
   }
-  /** Czy dziecko usłyszy tę głoskę; jeśli nie, literę trzeba pokazać. */
+  /** Czy dziecko usłyszy tę literę; jeśli nie, literę trzeba pokazać. */
   audible(l: string) {
     return !this.muted && (this.has(P.sound(l).id) || this.built.has(P.sound(l).id) || this.hasPolish === true);
   }
