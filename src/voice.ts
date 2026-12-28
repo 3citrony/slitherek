@@ -119,6 +119,9 @@ export class Voice {
   has(id: string) {
     return this.clips.has(id);
   }
+  get speaking() {
+    return this.busy;
+  }
   get recorded() {
     return this.clips.size;
   }

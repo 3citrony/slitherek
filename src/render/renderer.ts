@@ -115,8 +115,8 @@ export class Renderer {
   private targetZoom(w: World) {
     const p = w.player;
     const { width, height } = this.app.screen;
-    // Literki są duże i blisko; na szerokim ekranie trzeba oddalić, żeby zmieściła się wysokość.
-    if (w instanceof LetterWorld) return Math.sqrt(width * height) / (width > height ? 900 : 620);
+    // Litery są daleko od siebie, więc widok jest szeroki; na szerokim ekranie trzeba oddalić, żeby zmieściła się wysokość.
+    if (w instanceof LetterWorld) return Math.sqrt(width * height) / (width > height ? 1100 : 900);
     const view = (620 + 13 * p.r) * (p.speedT > 0 ? 1.12 : 1);
     return Math.sqrt(width * height) / view;
   }
@@ -316,8 +316,7 @@ export class Renderer {
     this.iconPool.end();
 
     if (w instanceof LetterWorld) {
-      const goal = w.hint ? w.bubbles.find((b) => b.letter === w.task?.letter) : null;
-      this.mark(this.leaderMark, goal ?? null, w);
+      this.mark(this.leaderMark, w.hint ? w.goal : null, w);
     } else this.mark(this.leaderMark, leader === p ? null : leader, w);
     this.mark(this.bossMark, w.bossIn ? w.boss : null, w);
   }
@@ -377,6 +376,7 @@ export class Renderer {
       }
       put(b.letter, b.x, b.y, r, b.tint, 0.3 + 0.7 * grow);
     }
+    for (const { bubble: b, t } of w.fading) put(b.letter, b.x, b.y, LCFG.bubble * (1 - t * 0.6), b.tint, 1 - t);
     for (const f of w.flying) put(f.letter, f.x, f.y, LCFG.bubble * (1 - f.t * 0.5), f.tint);
   }
 

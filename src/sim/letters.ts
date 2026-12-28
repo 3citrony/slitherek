@@ -3,13 +3,16 @@ import { knownBefore, isSmall, lessonOf, lower, MASTERED, soundsLike, type Lette
 
 /** Liczby trybu literek. */
 export const LCFG = {
-  half: 1100,
+  half: 1400,
   speedMul: 0.55,
   radius: 34,
   bubble: 52,
+  spread: 440, // najmniejsza odległość między bańkami
+  clear: 480, // tyle wolnego miejsca wokół głowy, gdy pojawiają się nowe bańki
   gap: 1.1, // przerwa po trafieniu
   wordGap: 2.6, // przerwa po ułożonym słowie
-  hintAfter: 10, // sekundy szukania do podpowiedzi
+  talkMax: 6, // najdłuższe czekanie na koniec wypowiedzi
+  hintAfter: 15, // sekundy szukania do podpowiedzi
   hintMistakes: 2,
   meet: 3, // ile baniek z nową literą
   finds: 2, // ile razy szukamy każdej nowej litery
@@ -20,6 +23,8 @@ export const LCFG = {
 export type Stage = 'meet' | 'find' | 'word' | 'feed';
 export interface Task { stage: Stage; letter: string; need: number; others: number; word?: Word; pos?: number }
 export interface Bubble { letter: string; x: number; y: number; vx: number; vy: number; age: number; tint: number; cool: number }
+/** Bańka, która znika po trafieniu właściwej litery; t od 0 do 1. */
+export interface Fading { bubble: Bubble; t: number }
 export interface Flying { letter: string; x: number; y: number; t: number; tint: number }
 export type LetterNews =
   | { type: 'task'; task: Task; first: boolean }
@@ -40,6 +45,7 @@ export class LetterWorld extends World {
   readonly tasks: Task[];
   at = -1;
   bubbles: Bubble[] = [];
+  fading: Fading[] = [];
   /** Zjedzone litery, noszone na ciele węża. */
   beads: { letter: string; tint: number }[] = [];
   flying: Flying[] = [];
@@ -48,8 +54,10 @@ export class LetterWorld extends World {
   hint = false;
   /** Wynik liter pytanych w tej wyprawie: true, gdy za każdym razem trafione od razu. */
   score = new Map<string, boolean>();
-  /** Widoczny obszar wokół głowy; bańki nie odpływają poza niego. */
-  view = { x: 216, top: 220, bottom: 460 };
+  /** Ustawia gra: głos właśnie mówi. Wtedy nie ma nowych liter ani reakcji na pomyłki, żeby go nie urywać. */
+  talking = false;
+  private talkT = 0;
+  private resting = true;
   private gap = 0.6;
   private search = 0;
   private mistakes = 0;
@@ -131,10 +139,12 @@ export class LetterWorld extends World {
     p.x = Math.max(-h, Math.min(h, p.x));
     p.y = Math.max(-h, Math.min(h, p.y));
 
+    this.talkT = this.talking ? this.talkT + dt : 0;
     this.moveBubbles(dt);
     this.moveGuest(dt);
-    if (this.gap > 0) {
-      if ((this.gap -= dt) <= 0) this.next();
+    if (this.resting) {
+      this.gap -= dt;
+      if (this.gap <= 0 && !this.hushed) this.next();
     } else {
       this.search += dt;
       if (!this.hint && (this.search > LCFG.hintAfter || this.mistakes >= LCFG.hintMistakes)) {
@@ -146,51 +156,70 @@ export class LetterWorld extends World {
     p.updateSegments();
   }
 
+  /** Głos mówi. Limit czasu chroni przed utknięciem, gdy urządzenie nie zgłosi końca dźwięku. */
+  private get hushed() {
+    return this.talking && this.talkT < LCFG.talkMax;
+  }
+
+  /** Najbliższa bańka z szukaną literą. */
+  get goal(): Bubble | null {
+    const p = this.player;
+    let best: Bubble | null = null;
+    let min = Infinity;
+    for (const b of this.bubbles) {
+      const d = Math.hypot(b.x - p.x, b.y - p.y);
+      if (b.letter === this.task?.letter && d < min) [best, min] = [b, d];
+    }
+    return best;
+  }
+
   private next() {
+    this.resting = false;
     const before = this.task;
+    // To samo zadanie trwa, dopóki nie zjedzono potrzebnej liczby liter.
+    if (before && this.eaten < before.need) return this.scatter(before);
     this.at++;
-    this.bubbles = [];
     const t = this.task;
     if (!t) {
       this.news.push({ type: 'done' });
       this.finish('time');
       return;
     }
-    this.eaten = this.mistakes = this.search = 0;
+    this.eaten = this.mistakes = 0;
     this.hint = t.stage === 'meet';
     if (t.stage === 'feed' && !this.boss.alive) this.inviteGuest();
-    for (let i = 0; i < t.need; i++) this.spawn(t.letter);
-    const pool = this.shuffle([...new Set([...lessonOf(this.trip).letters, ...knownBefore(this.trip)])]
-      .filter((l) => l !== t.letter && !soundsLike(l, t.letter)));
-    for (let i = 0; i < t.others && pool.length; i++) this.spawn(pool[i % pool.length]);
+    this.scatter(t);
     this.news.push({ type: 'task', task: t, first: before?.stage !== t.stage });
   }
 
-  private spawn(letter: string) {
+  /** Rozrzuca litery po całej arenie, po kilka kopii każdej. */
+  private scatter(t: Task) {
     const p = this.player;
-    const v = this.view;
-    const m = LCFG.bubble + 10;
-    let x = 0;
-    let y = 0;
-    for (let i = 0; i < 80; i++) {
-      x = p.x + (this.rng() * 2 - 1) * (v.x - m);
-      y = p.y - v.top + this.rng() * (v.top + v.bottom - m);
-      // Z każdą próbą wymagania maleją, żeby w rogu areny też znalazło się miejsce.
-      const loose = 1 - i / 100;
+    const lim = this.half - LCFG.bubble - 10;
+    this.search = 0;
+    this.bubbles = [];
+    const spots: { x: number; y: number; d: number }[] = [];
+    for (let i = 0; i < 600; i++) {
+      const x = (this.rng() * 2 - 1) * lim;
+      const y = (this.rng() * 2 - 1) * lim;
       const d = Math.hypot(x - p.x, y - p.y);
-      const off = Math.abs(Math.atan2(Math.sin(Math.atan2(y - p.y, x - p.x) - p.angle), Math.cos(Math.atan2(y - p.y, x - p.x) - p.angle)));
-      if (Math.abs(x) > this.half - m || Math.abs(y) > this.half - m) continue;
-      if (d < 160 * loose || (off < 0.4 && d < 280 * loose)) continue;
-      if (this.bubbles.some((b) => Math.hypot(b.x - x, b.y - y) < 135 * loose)) continue;
-      break;
+      if (d < LCFG.clear || spots.some((s) => Math.hypot(s.x - x, s.y - y) < LCFG.spread)) continue;
+      spots.push({ x, y, d });
     }
-    // Kolor jest losowy, żeby dziecko rozpoznawało kształt, a nie barwę.
-    this.bubbles.push({ letter, x, y, vx: 0, vy: 0, age: 0, tint: TINTS[Math.floor(this.rng() * TINTS.length)], cool: 0 });
+    const pool = this.shuffle([...new Set([...lessonOf(this.trip).letters, ...knownBefore(this.trip)])]
+      .filter((l) => l !== t.letter && !soundsLike(l, t.letter)));
+    const kinds = [t.letter, ...pool.slice(0, t.others)];
+    // Od najbliższych miejsc: w każdej kolejnej grupie jest cały zestaw liter, więc właściwa nigdy nie jest daleko.
+    spots.sort((a, b) => a.d - b.d);
+    let set: string[] = [];
+    for (const { x, y } of spots) {
+      if (!set.length) set = this.shuffle([...kinds]);
+      // Kolor jest losowy, żeby dziecko rozpoznawało kształt, a nie barwę.
+      this.bubbles.push({ letter: set.pop()!, x, y, vx: 0, vy: 0, age: 0, tint: TINTS[Math.floor(this.rng() * TINTS.length)], cool: 0 });
+    }
   }
 
   private moveBubbles(dt: number) {
-    const p = this.player;
-    const v = this.view;
     const m = LCFG.bubble;
     const lim = this.half - m;
     for (const b of this.bubbles) {
@@ -209,13 +238,11 @@ export class LetterWorld extends World {
         b.x += (dx / d) * 120 * dt;
         b.y += (dy / d) * 120 * dt;
       }
-      // Bańki płyną za dzieckiem: żadna nie zostaje poza ekranem.
-      const k = Math.min(1, dt * 6);
-      const tx = Math.max(p.x - v.x + m, Math.min(p.x + v.x - m, b.x));
-      const ty = Math.max(p.y - v.top, Math.min(p.y + v.bottom - m, b.y));
-      b.x = Math.max(-lim, Math.min(lim, b.x + (tx - b.x) * k));
-      b.y = Math.max(-lim, Math.min(lim, b.y + (ty - b.y) * k));
+      b.x = Math.max(-lim, Math.min(lim, b.x));
+      b.y = Math.max(-lim, Math.min(lim, b.y));
     }
+    for (const f of this.fading) f.t += dt / 0.25;
+    this.fading = this.fading.filter((f) => f.t < 1);
   }
 
   private touch() {
@@ -227,19 +254,25 @@ export class LetterWorld extends World {
       // Dobrą literę łatwiej złapać, o złą trudniej zahaczyć przypadkiem.
       if (b.age < 0.35 || b.cool > 0 || d > (right ? p.r + LCFG.bubble : p.r * 0.5 + LCFG.bubble * 0.75)) continue;
       if (!right) {
-        const a = d > 0 ? Math.atan2(b.y - p.y, b.x - p.x) : p.angle;
+        // Odbija się w bok, żeby nie wpaść dziecku drugi raz pod głowę.
+        const side = Math.sin(Math.atan2(b.y - p.y, b.x - p.x) - p.angle) < 0 ? -1 : 1;
+        const a = p.angle + side * 1.2;
         b.vx = Math.cos(a) * 560;
         b.vy = Math.sin(a) * 560;
         b.cool = 1;
+        if (this.hushed) continue;
         this.mistakes++;
         this.score.set(t.letter, false);
         this.events.push({ type: 'block', x: b.x, y: b.y, r: 24, player: false });
         this.news.push({ type: 'wrong', letter: b.letter, target: t.letter });
         continue;
       }
-      this.bubbles.splice(this.bubbles.indexOf(b), 1);
+      // Razem ze zjedzoną literą od razu znikają wszystkie pozostałe.
+      this.fading = this.bubbles.filter((o) => o !== b).map((bubble) => ({ bubble, t: 0 }));
+      this.bubbles = [];
       this.eaten++;
-      this.search = 0;
+      this.resting = true;
+      this.gap = LCFG.gap;
       this.events.push({ type: 'pickup', x: b.x, y: b.y, kind: 'level' });
       if (t.stage === 'feed') this.flying.push({ letter: b.letter, x: b.x, y: b.y, t: 0, tint: b.tint });
       else this.beads.push({ letter: b.letter, tint: b.tint });
@@ -247,7 +280,6 @@ export class LetterWorld extends World {
       this.news.push({ type: 'right', letter: b.letter, more });
       if (more) return;
       if (t.stage !== 'meet' && !this.score.has(t.letter)) this.score.set(t.letter, true);
-      this.gap = LCFG.gap;
       if (t.word && t.pos === t.word.text.length - 1) {
         this.news.push({ type: 'word', word: t.word });
         this.gap = LCFG.wordGap;

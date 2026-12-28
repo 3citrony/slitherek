@@ -34,6 +34,7 @@ Gra włącza pełny ekran po wybraniu trybu, a gdy ktoś z niego wyjdzie, staje 
 ## Literki
 
 - Wyprawa uczy trzech liter: poznaj, znajdź wśród innych, ułóż słowo, nakarm Strażnika. Nie ma zegara ani przegranej.
+- Każda litera ma kilka kopii rozrzuconych daleko od siebie. Po trafieniu znikają wszystkie, a nowe pojawiają się, gdy głos skończy mówić.
 - 11 wypraw obejmuje cały alfabet, najpierw wielkimi literami, potem małymi. Mylone litery wracają częściej.
 - Bilet przepada po 30 sekundach rundy albo gdy runda się skończy.
 - **Panel rodzica:** przytrzymaj logo w menu przez 3 sekundy. Są tam postępy, wybór wyprawy, nagrywanie głosu i arena bez biletu.
