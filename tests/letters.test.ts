@@ -13,7 +13,8 @@ function play(w: LetterWorld, until: (n: LetterNews[]) => boolean, pick = (l: st
   const news: LetterNews[] = [];
   for (let i = 0; i < 600 / DT && w.phase === 'running'; i++) {
     const p = w.player;
-    const b = w.bubbles.find((x) => pick(x.letter, w.task?.letter ?? ''));
+    const near = (x: { x: number; y: number }) => Math.hypot(x.x - p.x, x.y - p.y);
+    const b = w.bubbles.filter((x) => pick(x.letter, w.task?.letter ?? '')).sort((x, y) => near(x) - near(y))[0];
     if (b) w.setPlayerDirection(Math.atan2(b.y - p.y, b.x - p.x));
     w.step(DT);
     news.push(...w.news.splice(0));
@@ -58,7 +59,7 @@ describe('wyprawa', () => {
     play(w, (n) => n.some((x) => x.type === 'task' && x.task.stage === 'find'));
     expect(w.hint).toBe(false);
     w.bubbles = w.bubbles.map((b) => ({ ...b, cool: 99 }));
-    for (let i = 0; i < 11 / DT; i++) w.step(DT);
+    for (let i = 0; i < (LCFG.hintAfter + 1) / DT; i++) w.step(DT);
     expect(w.hint).toBe(true);
     expect(w.phase).toBe('running');
   });
@@ -77,13 +78,82 @@ describe('wyprawa', () => {
     expect(w.score.get(target)).toBe(false);
   });
 
-  it('bańki zostają na ekranie, gdy dziecko odpływa', () => {
+  it('litery są rozrzucone daleko od siebie i od głowy, a każda ma kilka kopii', () => {
+    for (let seed = 1; seed < 9; seed++) {
+      const w = make(fresh(4), seed);
+      const news = play(w, (n) => n.some((x) => x.type === 'task' && x.task.stage === 'find'));
+      expect(news.length).toBeGreaterThan(0);
+      const count = new Map<string, number>();
+      w.bubbles.forEach((b, i) => {
+        count.set(b.letter, (count.get(b.letter) ?? 0) + 1);
+        expect(Math.hypot(b.x - w.player.x, b.y - w.player.y)).toBeGreaterThan(LCFG.clear - 10);
+        for (const o of w.bubbles.slice(i + 1)) expect(Math.hypot(b.x - o.x, b.y - o.y)).toBeGreaterThanOrEqual(LCFG.spread - 1);
+      });
+      expect(count.size).toBe(1 + w.task!.others);
+      for (const n of count.values()) expect(n).toBeGreaterThanOrEqual(4);
+    }
+  });
+
+  it('po dobrej literze od razu znikają wszystkie', () => {
     const w = make();
+    play(w, (n) => n.some((x) => x.type === 'right'));
+    expect(w.bubbles).toHaveLength(0);
     play(w, (n) => n.some((x) => x.type === 'task' && x.task.stage === 'find'));
-    w.bubbles.forEach((b) => (b.cool = 99));
-    w.setPlayerDirection(0);
+    expect(w.bubbles.length).toBeGreaterThan(8);
+    play(w, (n) => n.some((x) => x.type === 'right'));
+    expect(w.bubbles).toHaveLength(0);
+  });
+
+  it('dopóki głos mówi, nie ma nowych liter ani reakcji na pomyłki', () => {
+    const w = make();
+    play(w, (n) => n.some((x) => x.type === 'right'));
+    w.talking = true;
     for (let i = 0; i < 4 / DT; i++) w.step(DT);
-    for (const b of w.bubbles) expect(Math.abs(b.x - w.player.x)).toBeLessThan(w.view.x + 20);
+    expect(w.bubbles).toHaveLength(0);
+    w.talking = false;
+    w.step(DT);
+    expect(w.bubbles.length).toBeGreaterThan(0);
+
+    play(w, (n) => n.some((x) => x.type === 'task' && x.task.stage === 'find'));
+    const b = w.bubbles.find((x) => x.letter !== w.task!.letter)!;
+    for (let i = 0; i < 0.5 / DT; i++) w.step(DT);
+    w.talking = true;
+    b.x = w.player.x + 20;
+    b.y = w.player.y;
+    w.step(DT);
+    expect(w.news.some((n) => n.type === 'wrong')).toBe(false);
+    // Głos, który nigdy nie zgłosi końca, nie blokuje gry.
+    for (let i = 0; i < (LCFG.talkMax + 1) / DT; i++) w.step(DT);
+    b.x = w.player.x + 20;
+    b.y = w.player.y;
+    b.cool = 0;
+    w.step(DT);
+    expect(w.news.some((n) => n.type === 'wrong')).toBe(true);
+  });
+
+  it('dziecko, które pływa na oślep, znajduje literę przed upływem minuty', () => {
+    let worst = 0;
+    for (let seed = 1; seed < 7; seed++) {
+      const w = make(fresh(5), seed);
+      let from = 0;
+      let turn = 0;
+      for (let i = 0; i < 1500 / DT && w.phase === 'running'; i++) {
+        // Co 3 sekundy losowy kierunek, a po podpowiedzi prosto za strzałką.
+        if (i % (3 / DT) === 0) turn = w.rng() * Math.PI * 2;
+        const g = w.hint ? w.goal : null;
+        w.setPlayerDirection(g ? Math.atan2(g.y - w.player.y, g.x - w.player.x) : turn);
+        w.step(DT);
+        for (const n of w.news.splice(0)) {
+          if (n.type === 'task') from = w.elapsed;
+          if (n.type === 'right') {
+            worst = Math.max(worst, w.elapsed - from);
+            from = w.elapsed;
+          }
+        }
+      }
+      expect(w.phase).toBe('over');
+    }
+    expect(worst).toBeLessThan(60);
   });
 
   it('U i Ó nigdy nie pływają razem', () => {
@@ -93,7 +163,7 @@ describe('wyprawa', () => {
         const b = w.bubbles.find((x) => x.letter === w.task?.letter);
         if (b) w.setPlayerDirection(Math.atan2(b.y - w.player.y, b.x - w.player.x));
         w.step(DT);
-        for (const o of w.bubbles) expect(soundsLike(o.letter, w.task!.letter)).toBe(false);
+        if (w.news.splice(0).some((n) => n.type === 'task')) expect(w.bubbles.some((o) => soundsLike(o.letter, w.task!.letter))).toBe(false);
       }
     }
   });

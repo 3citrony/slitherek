@@ -172,7 +172,7 @@ async function boot() {
     } else if (n.type === 'right') {
       sound.eat(true);
       const praise = !n.more && Math.random() < 0.4 ? [P.prompt(`good${1 + Math.floor(Math.random() * 3)}`)] : [];
-      voice.say([P.sound(n.letter), ...praise]);
+      voice.say(n.more ? [P.sound(n.letter), P.example(n.letter)] : [P.sound(n.letter), ...praise], true);
     } else if (n.type === 'wrong') {
       sound.boing();
       voice.say([P.prompt('this'), P.sound(n.letter), P.prompt('seek'), P.sound(n.target)]);
@@ -312,10 +312,7 @@ async function boot() {
     if (paused) return renderer.draw(world, 0);
     if (playing && world instanceof LetterWorld) {
       const w = world;
-      // Widoczny obszar w jednostkach areny, bez paska i polecenia u góry.
-      const { width, height } = renderer.app.screen;
-      const z = renderer.zoom;
-      w.view = { x: width / 2 / z, top: Math.max(120, (height / 2 - 235) / z), bottom: height / 2 / z };
+      w.talking = voice.speaking;
       if (input.angle !== null) w.setPlayerDirection(input.angle);
       const steps = Math.max(1, Math.ceil(dt / (1 / 50)));
       for (let i = 0; i < steps; i++) w.step(dt / steps);
