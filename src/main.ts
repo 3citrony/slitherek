@@ -45,6 +45,7 @@ async function boot() {
   // Etykiety na płótnie potrzebują gotowego kroju, zanim powstanie atlas liter.
   await Promise.all([document.fonts.load(`800 40px "${FONT}"`, 'Aż'), document.fonts.load(`700 16px "${FONT}"`, 'Aż')]).catch(() => {});
   void voice.load();
+  void voice.fetchBuilt();
   await renderer.init($('game'));
   const ui = new UI(renderer, $('ui'));
   const lui = new LettersUI(ui, voice);

@@ -127,7 +127,7 @@ export class LettersUI {
       </section>
       <section>
         <h3>Głos</h3>
-        <p>Nagrania zostają tylko na tym urządzeniu. Czego nie nagrasz, przeczyta syntezator.</p>
+        <p>Nagrania zostają tylko na tym urządzeniu. Czego nie nagrasz, powie głos wbudowany w grę.</p>
         <p class="warn" role="status" hidden></p>
         <div data-script></div>
       </section>

@@ -37,7 +37,7 @@ Gra włącza pełny ekran po wybraniu trybu, a gdy ktoś z niego wyjdzie, staje 
 - 11 wypraw obejmuje cały alfabet, najpierw wielkimi literami, potem małymi. Mylone litery wracają częściej.
 - Bilet przepada po 30 sekundach rundy albo gdy runda się skończy.
 - **Panel rodzica:** przytrzymaj logo w menu przez 3 sekundy. Są tam postępy, wybór wyprawy, nagrywanie głosu i arena bez biletu.
-- Nagrania zostają w pamięci przeglądarki. Bez nich mówi polski syntezator, a gdy go nie ma, litera jest pokazana na ekranie.
+- Nagrania zostają w pamięci przeglądarki. Bez nich mówi głos wbudowany w grę (`public/voice`), przygotowany syntezatorem Piper z polskim głosem „gosia” (licencja CC0).
 
 ## Zasady areny
 
@@ -57,7 +57,7 @@ Każda zmiana na `main` przechodzi testy, buduje się i trafia na GitHub Pages (
 
 - `src/sim`: zasady gry bez grafiki. Wszystkie liczby do strojenia są w `src/sim/config.ts`.
 - `src/sim/alphabet.ts`: litery, słowa i kolejność wypraw. `src/sim/letters.ts`: przebieg wyprawy.
-- `src/voice.ts`: głos, nagrania i syntezator.
+- `src/voice.ts`: głos: nagrania rodzica, pliki z `public/voice`, w ostateczności syntezator urządzenia. Nowa litera lub słowo wymaga nowego pliku, pilnuje tego test.
 - `src/render`: rysowanie w PixiJS. Cała grafika powstaje w kodzie: klasyczne skórki w `textures.ts`, gatunki węży w `creatures.ts`.
 - `src/ui`: ekrany i panele w HTML, tryb literek w `letters.ts`.
 - `src/guard.ts`: pełny ekran, pauza po przypadkowym wyjściu i zamykanie zainstalowanej gry. Nie dopisuj tu wpisów do historii: przeglądarka nie pozwoli wtedy grze się zamknąć.

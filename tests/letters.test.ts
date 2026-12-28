@@ -1,6 +1,8 @@
+import { existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { isSmall, knownBefore, LESSONS, LETTERS, soundsLike, TRIPS, upper, type LetterProgress } from '../src/sim/alphabet';
 import { LCFG, learn, LetterWorld, type LetterNews } from '../src/sim/letters';
+import { SCRIPT, voiceFile } from '../src/voice';
 
 const DT = 1 / 50;
 const fresh = (trip = 0): LetterProgress => ({ trip, good: {}, miss: {} });
@@ -111,5 +113,11 @@ describe('postępy', () => {
   it('po wielkich literach przychodzą małe', () => {
     expect(isSmall(0)).toBe(false);
     expect(make(fresh(LESSONS.length)).glyph('Ą')).toBe('ą');
+  });
+});
+
+describe('głos', () => {
+  it('każde polecenie, litera i słowo ma wbudowany plik', () => {
+    for (const { part } of SCRIPT.flatMap((g) => g.items)) expect(existsSync(`public/voice/${voiceFile(part.id)}`), part.id).toBe(true);
   });
 });
