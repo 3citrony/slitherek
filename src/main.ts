@@ -12,7 +12,7 @@ import { UI } from './ui/ui';
 import { Input } from './input';
 import { LettersUI } from './ui/letters';
 import { closeApp, Guard, installed } from './guard';
-import { LetterWorld, learn, type LetterNews, type Task } from './sim/letters';
+import { LetterWorld, learn, noteMistakes, type LetterNews, type Task } from './sim/letters';
 import { P, Voice } from './voice';
 import { Sound } from './audio';
 import { load, store } from './storage';
@@ -167,9 +167,13 @@ async function boot() {
 
   const onNews = (n: LetterNews) => {
     const w = world as LetterWorld;
+    if (n.type === 'wrong' || n.type === 'slip' || n.type === 'lesson') {
+      noteMistakes(save.letters, w);
+      persist();
+    }
     if (n.type === 'task') {
       ask(n.task, n.first, true);
-      if (n.first) lui.banner(w.challenge ? 'Wyzwanie!' : { meet: 'Poznaj literki', find: 'Znajdź literkę', word: 'Ułóż słowo', feed: 'Nakarm Strażnika' }[n.task.stage]);
+      if (n.first) lui.banner(w.challenge ? (w.review ? 'Powtórka!' : 'Wyzwanie!') : { meet: 'Poznaj literki', find: 'Znajdź literkę', word: 'Ułóż słowo', feed: 'Nakarm Strażnika' }[n.task.stage]);
     } else if (n.type === 'right') {
       sound.eat(true);
       const praise = !n.more && Math.random() < 0.4 ? [P.prompt(`good${1 + Math.floor(Math.random() * 3)}`)] : [];

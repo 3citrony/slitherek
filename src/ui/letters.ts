@@ -93,7 +93,7 @@ export class LettersUI {
   ticket(w: LetterWorld, on: { arena(): void; again(): void; menu(): void }) {
     this.ui.removeHud();
     const el = this.ui.screen('won', `
-      <div class="ticket"><span>${lessonOf(w.trip).letters.map((l) => `<b>${w.glyph(l)}</b>`).join('')}</span><strong>Złoty bilet</strong><em>1 gra na arenie</em></div>
+      <div class="ticket"><span>${w.letters.map((l) => `<b>${w.glyph(l)}</b>`).join('')}</span><strong>Złoty bilet</strong><em>1 gra na arenie</em></div>
       <h2>Brawo!</h2>
       <button class="big" data-arena>Gram na arenie</button>
       <button class="link" data-again>Następne literki</button>
@@ -127,7 +127,7 @@ export class LettersUI {
       <h2>Dla rodzica</h2>
       <section>
         <h3>Postępy</h3>
-        <p>Złota litera jest umiana: dziecko trafiło ją od razu w ${MASTERED} wyprawach. Czerwona ostatnio się myliła.</p>
+        <p>Złota litera jest umiana: dziecko trafiło ją od razu w ${MASTERED} wyprawach. Czerwona ostatnio się myliła, więc gra ćwiczy ją w pierwszej kolejności. Gdy czerwonych jest kilka, następna wyprawa to powtórka bez nowych liter.</p>
         <div class="stats">${LETTERS.map((l) => {
           const good = pr.good[l.id] ?? 0;
           const miss = pr.miss[l.id] ?? 0;

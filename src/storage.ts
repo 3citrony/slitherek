@@ -40,6 +40,7 @@ export function load(): Save {
     for (const k of Object.keys(s.upgrades) as UpgradeId[]) s.upgrades[k] = int(d.upgrades?.[k], CFG.upgrades.max);
     s.ticket = d.ticket === true;
     s.letters.trip = int(d.letters?.trip, 1e6);
+    s.letters.reviewed = d.letters?.reviewed === true;
     for (const { id } of LETTERS) {
       s.letters.good[id] = int(d.letters?.good?.[id], 1e6);
       s.letters.miss[id] = int(d.letters?.miss?.[id], 3);
