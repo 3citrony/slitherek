@@ -161,7 +161,6 @@ async function boot() {
     const l = t.letter;
     if (t.stage === 'meet') voice.say([P.prompt('this'), P.sound(l), P.example(l)], after);
     else if (t.stage === 'clear') voice.say([...(first ? [P.prompt('clear')] : []), P.prompt('find'), P.sound(l), P.example(l)], after);
-    else if (t.stage === 'word') voice.say([...(t.pos ? [] : [P.prompt('build'), P.word(t.word!.text)]), P.prompt('find'), P.sound(l)], after);
     else voice.say([...(first ? [P.prompt('feed')] : []), P.prompt('give'), P.sound(l)], after);
   };
 
@@ -173,7 +172,7 @@ async function boot() {
     }
     if (n.type === 'task') {
       ask(n.task, n.first, true);
-      if (n.first) lui.banner(w.challenge ? (w.review ? 'Powtórka!' : 'Wyzwanie!') : { meet: 'Poznaj literki', clear: 'Wyłap wszystkie!', word: 'Ułóż słowo', feed: 'Nakarm Strażnika' }[n.task.stage]);
+      if (n.first) lui.banner(w.challenge ? (w.review ? 'Powtórka!' : 'Wyzwanie!') : { meet: 'Poznaj literki', clear: 'Wyłap wszystkie!', feed: 'Nakarm Strażnika' }[n.task.stage]);
     } else if (n.type === 'right') {
       sound.eat(true);
       const praise = Math.random() < 0.4 ? [P.prompt(`good${1 + Math.floor(Math.random() * 3)}`)] : [];
@@ -192,10 +191,6 @@ async function boot() {
     } else if (n.type === 'clean') {
       sound.kill();
       lui.banner('✨ Czysto! ✨', 2300);
-    } else if (n.type === 'word') {
-      sound.kill();
-      lui.banner(`${n.word.emoji} ${w.glyph(n.word.text)}`, 2500);
-      voice.say([P.word(n.word.text), P.prompt('good1')], true);
     } else if (n.type === 'hint') ask(n.task, false, true);
   };
 

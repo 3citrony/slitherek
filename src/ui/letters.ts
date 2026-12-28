@@ -47,17 +47,12 @@ export class LettersUI {
     if (!t) return;
     const g = (s: string) => esc(w.glyph(s));
     let html: string;
-    if (t.stage === 'word') {
-      // Po trafieniu litera od razu wskakuje w kratkę.
-      const done = t.pos! + (w.bubbles.some((b) => b.letter === t.letter) ? 0 : 1);
-      html = `<em>${t.word!.emoji}</em><span class="slots">${[...t.word!.text]
-        .map((c, i) => `<b class="${i < done ? 'full' : i === done ? 'now' : ''}">${g(c)}</b>`).join('')}</span>`;
-    } else if (t.stage === 'feed') {
+    if (t.stage === 'feed') {
       // Pytanie samym głosem. Literę widać dopiero po podpowiedzi albo gdy głosu nie ma.
       const show = w.hint || w.slipped || !this.voice.audible(t.letter);
       html = `<em>🐉</em><b class="glyph">${show ? g(t.letter) : ICON.sound}</b>`;
     } else html = `<b class="glyph">${g(t.letter)}</b><em>${letter(t.letter).emoji}</em>`;
-    if (t.stage !== 'word') html += ICON.repeat;
+    html += ICON.repeat;
     if (html !== this.last) this.h.ask.innerHTML = this.last = html;
   }
 

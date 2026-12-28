@@ -1,4 +1,4 @@
-import { example, LESSONS, LETTERS, lower } from './sim/alphabet';
+import { example, LETTERS } from './sim/alphabet';
 import type { Sound } from './audio';
 
 /** Kawałek wypowiedzi: nagranie o danym id, a gdy nie da się go odtworzyć, tekst dla syntezatora. */
@@ -9,7 +9,6 @@ const PROMPTS: Record<string, string> = {
   find: 'Znajdź',
   seek: 'Szukamy',
   clear: 'Wyłap wszystkie literki!',
-  build: 'Ułóż słowo',
   feed: 'Strażnik jest głodny! Nakarm go literami.',
   give: 'Daj mu',
   good1: 'Brawo!',
@@ -24,7 +23,6 @@ export const P = {
   prompt: (id: string): Part => ({ id: `p:${id}`, text: PROMPTS[id] }),
   sound: (l: string): Part => ({ id: `l:${l}`, text: byId.get(l)!.say }),
   example: (l: string): Part => ({ id: `e:${l}`, text: example(byId.get(l)!) }),
-  word: (w: string): Part => ({ id: `w:${w}`, text: lower(w) }),
 };
 
 /** Wszystko, co można nagrać, w kolejności ważności. */
@@ -35,10 +33,6 @@ export const SCRIPT: { title: string; note: string; items: { part: Part; label: 
   },
   { title: 'Zwroty', note: '', items: Object.keys(PROMPTS).map((k) => ({ part: P.prompt(k), label: PROMPTS[k] })) },
   { title: 'Przykłady', note: 'Można pominąć: całe wyrazy wbudowany głos czyta dobrze.', items: LETTERS.map((l) => ({ part: P.example(l.id), label: example(l) })) },
-  {
-    title: 'Słowa do układania', note: 'Też można pominąć.',
-    items: LESSONS.flatMap((l) => l.words).map((w) => ({ part: P.word(w.text), label: lower(w.text) })),
-  },
 ];
 
 /** Plik wbudowanego głosu w public/voice. Polskie litery zapisane kodem, bo nazwy muszą być w ASCII. */

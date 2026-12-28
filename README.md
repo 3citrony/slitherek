@@ -34,7 +34,7 @@ Gra włącza pełny ekran po wybraniu trybu, a gdy ktoś z niego wyjdzie, staje 
 ## Literki
 
 - Każda wyprawa zaczyna się wyzwaniem: pięć liter dla Strażnika z rzędu bez pomyłki daje od razu bilet. Pomyłka zeruje licznik, a po trzeciej zaczyna się lekcja. Ona też kończy się biletem.
-- Lekcja uczy trzech liter: poznaj każdą raz, wyłap wszystkie z planszy w kolejności, o którą prosi głos, ułóż słowo, podaj Strażnikowi każdą ćwiczoną. Gdy na planszy zostaje mało liter, wąż przyspiesza do dalekich. Nie ma zegara ani przegranej.
+- Lekcja uczy trzech liter: poznaj każdą raz, wyłap wszystkie z planszy w kolejności, o którą prosi głos, podaj Strażnikowi każdą ćwiczoną. Gdy na planszy zostaje mało liter, wąż przyspiesza do dalekich. Nie ma zegara ani przegranej.
 - Każda litera ma kilka kopii rozrzuconych daleko od siebie. Po trafieniu znikają wszystkie (przy czyszczeniu planszy tylko złapana), a nowe pojawiają się, gdy głos skończy mówić.
 - 11 wypraw obejmuje cały alfabet, najpierw wielkimi literami, potem małymi. Mylone litery idą zawsze pierwsze, a gdy są co najmniej trzy, następna wyprawa jest powtórką bez nowych liter.
 - Bilet przepada po 30 sekundach rundy albo gdy runda się skończy.
@@ -58,8 +58,8 @@ Każda zmiana na `main` przechodzi testy, buduje się i trafia na GitHub Pages (
 ## Kod
 
 - `src/sim`: zasady gry bez grafiki. Wszystkie liczby do strojenia są w `src/sim/config.ts`.
-- `src/sim/alphabet.ts`: litery, słowa i kolejność wypraw. `src/sim/letters.ts`: przebieg wyprawy.
-- `src/voice.ts`: głos: nagrania rodzica, pliki z `public/voice`, w ostateczności syntezator urządzenia. Nowa litera lub słowo wymaga nowego pliku, pilnuje tego test.
+- `src/sim/alphabet.ts`: litery, przykłady i kolejność wypraw. `src/sim/letters.ts`: przebieg wyprawy.
+- `src/voice.ts`: głos: nagrania rodzica, pliki z `public/voice`, w ostateczności syntezator urządzenia. Nowa litera lub kwestia wymaga nowego pliku, pilnuje tego test. Pliki `w-*.mp3` i `p-build.mp3` to nagrania z usuniętego układania słów, zachowane na później; gra ich nie pobiera.
 - `src/render`: rysowanie w PixiJS. Cała grafika powstaje w kodzie: klasyczne skórki w `textures.ts`, gatunki węży w `creatures.ts`.
 - `src/ui`: ekrany i panele w HTML, tryb literek w `letters.ts`.
 - `src/guard.ts`: pełny ekran, pauza po przypadkowym wyjściu i zamykanie zainstalowanej gry. Nie dopisuj tu wpisów do historii: przeglądarka nie pozwoli wtedy grze się zamknąć.

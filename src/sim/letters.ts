@@ -1,5 +1,5 @@
 import { World } from './world';
-import { knownBefore, isSmall, LESSONS, lessonOf, lower, MASTERED, soundsLike, type LetterProgress, type Word } from './alphabet';
+import { knownBefore, isSmall, lessonOf, lower, MASTERED, soundsLike, type LetterProgress } from './alphabet';
 
 /** Liczby trybu literek. */
 export const LCFG = {
@@ -10,7 +10,7 @@ export const LCFG = {
   spread: 440, // najmniejsza odległość między bańkami
   clear: 480, // tyle wolnego miejsca wokół głowy, gdy pojawiają się nowe bańki
   gap: 1.1, // przerwa po trafieniu
-  wordGap: 2.6, // przerwa po ułożonym słowie
+  longGap: 2.6, // przerwa na koniec części lekcji
   talkMax: 6, // najdłuższe czekanie na koniec wypowiedzi
   hintAfter: 15, // sekundy szukania do podpowiedzi
   hintMistakes: 2,
@@ -23,8 +23,8 @@ export const LCFG = {
   tries: 3, // tyle pomyłek w wyzwaniu, zanim zacznie się lekcja
 };
 
-export type Stage = 'meet' | 'clear' | 'word' | 'feed';
-export interface Task { stage: Stage; letter: string; others: number; word?: Word; pos?: number }
+export type Stage = 'meet' | 'clear' | 'feed';
+export interface Task { stage: Stage; letter: string; others: number }
 export interface Bubble { letter: string; x: number; y: number; vx: number; vy: number; age: number; tint: number; cool: number }
 /** Bańka, która znika po trafieniu właściwej litery; t od 0 do 1. */
 export interface Fading { bubble: Bubble; t: number }
@@ -34,7 +34,6 @@ export type LetterNews =
   | { type: 'right'; letter: string }
   | { type: 'clean' }
   | { type: 'wrong'; letter: string; target: string }
-  | { type: 'word'; word: Word }
   | { type: 'slip'; letter: string; target: string; left: number }
   | { type: 'lesson'; letter: string }
   | { type: 'hint'; task: Task }
@@ -160,20 +159,9 @@ export class LetterWorld extends World {
       for (const letter of round) out.push({ stage: 'clear', letter, others: 0 });
       last = round[round.length - 1];
     }
-    const word = this.pickWord();
-    [...word.text].forEach((letter, pos) => out.push({ stage: 'word', letter, others: 2, word, pos }));
     // Strażnik prosi raz o każdą ćwiczoną literę.
     for (const letter of this.shuffle([...new Set([...fresh, ...review])])) out.push({ stage: 'feed', letter, others: 3 });
     return out;
-  }
-
-  /** Słowo z lekcji, a w powtórce znane słowo z jak największą liczbą trudnych liter. */
-  private pickWord(): Word {
-    if (!this.review) return this.shuffle([...lessonOf(this.trip).words])[0];
-    const known = knownBefore(this.trip);
-    const words = this.shuffle(LESSONS.flatMap((l) => l.words).filter((w) => [...w.text].every((c) => known.includes(c))));
-    const hits = (w: Word) => this.letters.filter((l) => w.text.includes(l)).length;
-    return words.sort((a, b) => hits(b) - hits(a))[0];
   }
 
   /** Mnożnik prędkości przy czyszczeniu planszy: rośnie, gdy zostało mało liter, a szukana jest daleko. */
@@ -366,12 +354,9 @@ export class LetterWorld extends World {
       if (t.stage !== 'meet' && !this.score.has(t.letter)) this.score.set(t.letter, true);
       if (clear && !this.bubbles.length) {
         this.news.push({ type: 'clean' });
-        this.gap = LCFG.wordGap;
+        this.gap = LCFG.longGap;
       }
-      if (t.word && t.pos === t.word.text.length - 1) {
-        this.news.push({ type: 'word', word: t.word });
-        this.gap = LCFG.wordGap;
-      } else if (this.at === this.tasks.length - 1) this.gap = LCFG.wordGap;
+      if (this.at === this.tasks.length - 1) this.gap = LCFG.longGap;
       return;
     }
   }
@@ -396,7 +381,7 @@ export class LetterWorld extends World {
     this.tasks = this.lesson;
     this.at = -1;
     this.resting = true;
-    this.gap = LCFG.wordGap;
+    this.gap = LCFG.longGap;
     this.news.push({ type: 'lesson', letter });
   }
 
