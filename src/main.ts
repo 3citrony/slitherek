@@ -324,6 +324,7 @@ async function boot() {
     if (playing && world instanceof LetterWorld) {
       const w = world;
       w.talking = voice.speaking;
+      w.inSight = !w.goal || renderer.sees(w.goal, w);
       if (input.angle !== null) w.setPlayerDirection(input.angle);
       const steps = Math.max(1, Math.ceil(dt / (1 / 50)));
       for (let i = 0; i < steps; i++) w.step(dt / steps);

@@ -18,8 +18,8 @@ export const LCFG = {
   reviews: 3,
   hard: 3, // tyle mylonych liter daje osobną wyprawę z powtórką
   feed: 5, // litery w wyzwaniu
-  rush: 1.5, // o tyle razy szybciej płynie wąż do ostatniej, dalekiej litery przy czyszczeniu planszy
-  near: 350, // bliżej litery wąż płynie już zwykłym tempem
+  rush: 3.5, // tyle razy szybciej płynie wąż, gdy szukanej litery nie widać; gdy widać, o połowę mniej
+  near: 260, // bliżej litery wąż płynie już zwykłym tempem
   tries: 3, // tyle pomyłek w wyzwaniu, zanim zacznie się lekcja
 };
 
@@ -73,6 +73,8 @@ export class LetterWorld extends World {
   score = new Map<string, boolean>();
   /** Pomyłki już dopisane do postępów. */
   noted = new Set<string>();
+  /** Ustawia gra: szukana litera jest widoczna na ekranie. */
+  inSight = true;
   /** Ustawia gra: głos właśnie mówi. Wtedy nie ma nowych liter ani reakcji na pomyłki, żeby go nie urywać. */
   talking = false;
   private readonly lesson: Task[];
@@ -164,14 +166,12 @@ export class LetterWorld extends World {
     return out;
   }
 
-  /** Mnożnik prędkości przy czyszczeniu planszy: rośnie, gdy zostało mało liter, a szukana jest daleko. */
+  /** Mnożnik prędkości w lekcji: najszybciej, gdy szukanej litery nie widać, wolniej, gdy jest na ekranie, zwykle tuż przy niej. */
   private rush() {
-    const g = this.task?.stage === 'clear' && !this.resting ? this.goal : null;
+    const g = this.challenge || this.resting ? null : this.goal;
     if (!g) return 1;
-    const total = this.tasks.filter((t) => t.stage === 'clear').length;
-    const few = 1 - (this.bubbles.length - 1) / Math.max(1, total - 1);
-    const far = Math.min(1, Math.max(0, (Math.hypot(g.x - this.player.x, g.y - this.player.y) - LCFG.near) / 300));
-    return 1 + LCFG.rush * few * far;
+    if (!this.inSight) return LCFG.rush;
+    return Math.hypot(g.x - this.player.x, g.y - this.player.y) > LCFG.near ? LCFG.rush / 2 : 1;
   }
 
   private targetLen() {
@@ -183,8 +183,9 @@ export class LetterWorld extends World {
     this.elapsed += dt;
     const p = this.player;
     p.tickTimers(dt);
-    const rush = LCFG.speedMul * this.rush();
-    p.speedMul += (rush - p.speedMul) * Math.min(1, dt * 3);
+    const pace = LCFG.speedMul * this.rush();
+    // Rozpędza się łagodnie, a hamuje szybko, żeby nie minąć litery.
+    p.speedMul += (pace - p.speedMul) * Math.min(1, dt * (pace > p.speedMul ? 3 : 9));
     p.len = Math.min(this.targetLen(), p.len + 90 * dt);
     p.move(dt);
     const h = this.half - p.r;
@@ -224,9 +225,9 @@ export class LetterWorld extends World {
     return this.resting && this.at >= 0;
   }
 
-  /** Bańka, do której prowadzi strzałka: po podpowiedzi albo zawsze przy czyszczeniu planszy. */
+  /** Bańka, do której prowadzi strzałka: w lekcji zawsze, w wyzwaniu nigdy. */
   get pointer(): Bubble | null {
-    return !this.resting && (this.hint || this.task?.stage === 'clear') ? this.goal : null;
+    return !this.resting && !this.challenge ? this.goal : null;
   }
   /** Najbliższa bańka z szukaną literą. */
   get goal(): Bubble | null {
@@ -332,7 +333,8 @@ export class LetterWorld extends World {
         b.vx = Math.cos(a) * 560;
         b.vy = Math.sin(a) * 560;
         b.cool = 1;
-        if (this.hushed || this.search < 0.3) continue;
+        // W pędzie nie da się ominąć litery, więc potrącona się nie liczy.
+        if (this.hushed || this.search < 0.3 || p.speedMul > LCFG.speedMul * 2) continue;
         this.mistakes++;
         this.score.set(t.letter, false);
         this.events.push({ type: 'block', x: b.x, y: b.y, r: 24, player: false });
