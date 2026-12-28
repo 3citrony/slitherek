@@ -147,7 +147,7 @@ async function boot() {
     paused = false;
     onTicket = false;
     endIn = 0;
-    const w = (world = new LetterWorld({ seed: seed(), name: save.name || 'Ty', skin: save.skin, progress: save.letters }));
+    const w = (world = new LetterWorld({ seed: seed(), name: save.name || 'Ty', skin: save.skin, progress: save.letters, challenge: true }));
     input.angle = null;
     playing = true;
     renderer.names = true;
@@ -166,9 +166,10 @@ async function boot() {
   };
 
   const onNews = (n: LetterNews) => {
+    const w = world as LetterWorld;
     if (n.type === 'task') {
       ask(n.task, n.first, true);
-      if (n.first) lui.banner({ meet: 'Poznaj literki', find: 'Znajdź literkę', word: 'Ułóż słowo', feed: 'Nakarm Strażnika' }[n.task.stage]);
+      if (n.first) lui.banner(w.challenge ? 'Wyzwanie!' : { meet: 'Poznaj literki', find: 'Znajdź literkę', word: 'Ułóż słowo', feed: 'Nakarm Strażnika' }[n.task.stage]);
     } else if (n.type === 'right') {
       sound.eat(true);
       const praise = !n.more && Math.random() < 0.4 ? [P.prompt(`good${1 + Math.floor(Math.random() * 3)}`)] : [];
@@ -176,9 +177,17 @@ async function boot() {
     } else if (n.type === 'wrong') {
       sound.boing();
       voice.say([P.prompt('this'), P.sound(n.letter), P.prompt('seek'), P.sound(n.target)]);
+    } else if (n.type === 'slip') {
+      sound.boing();
+      lui.banner('Jeszcze raz!');
+      voice.say([P.prompt('this'), P.sound(n.letter), P.prompt('seek'), P.sound(n.target), P.example(n.target)]);
+    } else if (n.type === 'lesson') {
+      sound.boing();
+      lui.banner('Poćwiczmy razem!', 2600);
+      voice.say([P.prompt('this'), P.sound(n.letter), P.prompt('lesson')]);
     } else if (n.type === 'word') {
       sound.kill();
-      lui.banner(`${n.word.emoji} ${(world as LetterWorld).glyph(n.word.text)}`, 2500);
+      lui.banner(`${n.word.emoji} ${w.glyph(n.word.text)}`, 2500);
       voice.say([P.word(n.word.text), P.prompt('good1')], true);
     } else if (n.type === 'hint') ask(n.task, false, true);
   };

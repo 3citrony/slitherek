@@ -18,6 +18,7 @@ export const LCFG = {
   finds: 2, // ile razy szukamy każdej nowej litery
   reviews: 3,
   feed: 5,
+  tries: 3, // tyle pomyłek w wyzwaniu, zanim zacznie się lekcja
 };
 
 export type Stage = 'meet' | 'find' | 'word' | 'feed';
@@ -31,18 +32,28 @@ export type LetterNews =
   | { type: 'right'; letter: string; more: boolean }
   | { type: 'wrong'; letter: string; target: string }
   | { type: 'word'; word: Word }
+  | { type: 'slip'; letter: string; target: string; left: number }
+  | { type: 'lesson'; letter: string }
   | { type: 'hint'; task: Task }
   | { type: 'done' };
 
 const TINTS = [0xff6b7d, 0xff9d3c, 0xe8b71a, 0x35c98a, 0x3aa6f5, 0x8d7bff, 0xe46bd6];
 
-export interface LetterOptions { seed: number; name: string; skin: number; progress: LetterProgress }
+export interface LetterOptions { seed: number; name: string; skin: number; progress: LetterProgress; challenge?: boolean }
 
-/** Wyprawa po literki: bez zegara, przeciwników i przegranej. */
+/**
+ * Wyprawa po literki: bez zegara, przeciwników i przegranej. Zaczyna się wyzwaniem: pięć liter z rzędu
+ * bez pomyłki kończy ją od razu. Po `LCFG.tries` pomyłkach zamienia się w pełną lekcję.
+ */
 export class LetterWorld extends World {
   readonly trip: number;
   readonly small: boolean;
-  readonly tasks: Task[];
+  tasks: Task[];
+  challenge: boolean;
+  /** Pozostałe próby wyzwania. */
+  tries = LCFG.tries;
+  /** W wyzwaniu: tę literę dziecko właśnie pomyliło, więc widać, jak wygląda. */
+  slipped = false;
   at = -1;
   bubbles: Bubble[] = [];
   fading: Fading[] = [];
@@ -56,6 +67,7 @@ export class LetterWorld extends World {
   score = new Map<string, boolean>();
   /** Ustawia gra: głos właśnie mówi. Wtedy nie ma nowych liter ani reakcji na pomyłki, żeby go nie urywać. */
   talking = false;
+  private readonly lesson: Task[];
   private talkT = 0;
   private resting = true;
   private gap = 0.6;
@@ -74,7 +86,9 @@ export class LetterWorld extends World {
     p.r = LCFG.radius;
     p.len = this.targetLen();
     p.layTrail();
-    this.tasks = this.plan(opts.progress);
+    this.lesson = this.plan(opts.progress);
+    this.challenge = opts.challenge ?? false;
+    this.tasks = this.challenge ? this.quiz(opts.progress) : this.lesson;
   }
 
   get task(): Task | undefined {
@@ -96,13 +110,26 @@ export class LetterWorld extends World {
     return a;
   }
 
+  /** Poznane wcześniej litery do powtórki: najpierw mylone, potem jeszcze nieumiane. */
+  private reviews(pr: LetterProgress, n: number) {
+    const fresh = lessonOf(this.trip).letters;
+    const old = this.shuffle(knownBefore(this.trip).filter((l) => !fresh.includes(l)));
+    const weight = (l: string) => (pr.miss[l] ?? 0) * 10 + Math.max(0, MASTERED - (pr.good[l] ?? 0));
+    return old.sort((a, b) => weight(b) - weight(a)).slice(0, n);
+  }
+
+  /** Wyzwanie: wszystkie nowe litery i powtórka, a w pierwszej wyprawie nowe po dwa razy. */
+  private quiz(pr: LetterProgress): Task[] {
+    const fresh = this.shuffle([...lessonOf(this.trip).letters]);
+    const list = [...fresh, ...this.reviews(pr, LCFG.feed - fresh.length)];
+    for (let i = 0; list.length < LCFG.feed; i++) list.push(fresh[i % fresh.length]);
+    return list.map((letter) => ({ stage: 'feed', letter, need: 1, others: 3 }));
+  }
+
   private plan(pr: LetterProgress): Task[] {
     const lesson = lessonOf(this.trip);
     const fresh = lesson.letters;
-    const old = this.shuffle(knownBefore(this.trip).filter((l) => !fresh.includes(l)));
-    // Najpierw mylone, potem jeszcze nieumiane.
-    const weight = (l: string) => (pr.miss[l] ?? 0) * 10 + Math.max(0, MASTERED - (pr.good[l] ?? 0));
-    const review = old.sort((a, b) => weight(b) - weight(a)).slice(0, LCFG.reviews);
+    const review = this.reviews(pr, LCFG.reviews);
     const out: Task[] = fresh.map((letter) => ({ stage: 'meet', letter, need: LCFG.meet, others: 0 }));
     const add = (stage: Stage, list: string[], others: (i: number) => number) => {
       // Ta sama litera nie pojawia się dwa razy z rzędu, jeśli da się tego uniknąć.
@@ -147,7 +174,13 @@ export class LetterWorld extends World {
       if (this.gap <= 0 && !this.hushed) this.next();
     } else {
       this.search += dt;
-      if (!this.hint && (this.search > LCFG.hintAfter || this.mistakes >= LCFG.hintMistakes)) {
+      if (this.challenge) {
+        // W wyzwaniu nie ma podświetlenia, tylko powtórzone polecenie.
+        if (this.search > LCFG.hintAfter) {
+          this.search = 0;
+          this.news.push({ type: 'hint', task: this.task! });
+        }
+      } else if (!this.hint && (this.search > LCFG.hintAfter || this.mistakes >= LCFG.hintMistakes)) {
         this.hint = true;
         this.news.push({ type: 'hint', task: this.task! });
       }
@@ -186,6 +219,7 @@ export class LetterWorld extends World {
       return;
     }
     this.eaten = this.mistakes = 0;
+    this.slipped = false;
     this.hint = t.stage === 'meet';
     if (t.stage === 'feed' && !this.boss.alive) this.inviteGuest();
     this.scatter(t);
@@ -264,6 +298,7 @@ export class LetterWorld extends World {
         this.mistakes++;
         this.score.set(t.letter, false);
         this.events.push({ type: 'block', x: b.x, y: b.y, r: 24, player: false });
+        if (this.challenge) return this.slip(b.letter, t);
         this.news.push({ type: 'wrong', letter: b.letter, target: t.letter });
         continue;
       }
@@ -286,6 +321,30 @@ export class LetterWorld extends World {
       } else if (this.at === this.tasks.length - 1) this.gap = LCFG.wordGap;
       return;
     }
+  }
+
+  /** Pomyłka w wyzwaniu: liczenie zaczyna się od nowa, od pomylonej litery. */
+  private slip(letter: string, t: Task) {
+    this.tries--;
+    this.fed = 0;
+    this.flying = [];
+    if (this.tries > 0) {
+      this.tasks = [t, ...this.shuffle(this.tasks.filter((_, i) => i !== this.at))];
+      this.at = 0;
+      this.search = 0;
+      this.slipped = true;
+      this.news.push({ type: 'slip', letter, target: t.letter, left: this.tries });
+      return;
+    }
+    this.challenge = this.slipped = false;
+    this.fading = this.bubbles.map((bubble) => ({ bubble, t: 0 }));
+    this.bubbles = [];
+    this.boss.alive = false;
+    this.tasks = this.lesson;
+    this.at = -1;
+    this.resting = true;
+    this.gap = LCFG.wordGap;
+    this.news.push({ type: 'lesson', letter });
   }
 
   // --- głodny Strażnik ------------------------------------------------------

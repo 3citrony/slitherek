@@ -207,6 +207,10 @@ i { font-style: normal; }
 .slots b { width: clamp(30px, 9.5vw, 50px); height: 60px; display: grid; place-items: center; border-radius: 12px; border: 3px dashed #6872ab; color: #6872ab; font-size: clamp(26px, 8.5vw, 42px); line-height: 1; font-weight: 800; }
 .slots .now { border-color: var(--gold); color: var(--gold); }
 .slots .full { border: 3px solid var(--go); background: var(--go); color: #06281e; text-shadow: none; }
+.quiz { display: flex; justify-content: center; gap: 22px; margin-top: 10px; font-size: 26px; line-height: 1; }
+.quiz[hidden] { display: none; }
+.quiz i { font-style: normal; opacity: .28; filter: grayscale(1); transition: opacity .2s, scale .25s; display: inline-block; margin: 0 2px; }
+.quiz i.on { opacity: 1; filter: none; scale: 1.12; }
 .letters .banner { top: 30%; pointer-events: none; }
 .mark.goal i { left: -14px; top: -20px; border-width: 20px; border-left-width: 32px; border-right: 0; }
 
