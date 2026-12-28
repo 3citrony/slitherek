@@ -1,5 +1,5 @@
 import { World } from './world';
-import { knownBefore, isSmall, lessonOf, lower, MASTERED, soundsLike, type LetterProgress, type Word } from './alphabet';
+import { knownBefore, isSmall, LESSONS, lessonOf, lower, MASTERED, soundsLike, type LetterProgress, type Word } from './alphabet';
 
 /** Liczby trybu literek. */
 export const LCFG = {
@@ -17,6 +17,7 @@ export const LCFG = {
   meet: 3, // ile baniek z nową literą
   finds: 2, // ile razy szukamy każdej nowej litery
   reviews: 3,
+  hard: 3, // tyle mylonych liter daje osobną wyprawę z powtórką
   feed: 5,
   tries: 3, // tyle pomyłek w wyzwaniu, zanim zacznie się lekcja
 };
@@ -48,6 +49,10 @@ export interface LetterOptions { seed: number; name: string; skin: number; progr
 export class LetterWorld extends World {
   readonly trip: number;
   readonly small: boolean;
+  /** Powtórka: same trudne litery zamiast nowych. */
+  readonly review: boolean;
+  /** Litery tej wyprawy. */
+  readonly letters: string[];
   tasks: Task[];
   challenge: boolean;
   /** Pozostałe próby wyzwania. */
@@ -65,6 +70,8 @@ export class LetterWorld extends World {
   hint = false;
   /** Wynik liter pytanych w tej wyprawie: true, gdy za każdym razem trafione od razu. */
   score = new Map<string, boolean>();
+  /** Pomyłki już dopisane do postępów. */
+  noted = new Set<string>();
   /** Ustawia gra: głos właśnie mówi. Wtedy nie ma nowych liter ani reakcji na pomyłki, żeby go nie urywać. */
   talking = false;
   private readonly lesson: Task[];
@@ -82,6 +89,13 @@ export class LetterWorld extends World {
     this.boss.alive = false;
     this.trip = opts.progress.trip;
     this.small = isSmall(this.trip);
+    const { miss, reviewed } = opts.progress;
+    const hard = this.shuffle(knownBefore(this.trip).filter((l) => miss[l])).sort((a, b) => miss[b] - miss[a]);
+    this.review = !reviewed && hard.length >= LCFG.hard;
+    // Mylone litery zawsze idą pierwsze.
+    this.letters = this.review
+      ? hard.slice(0, LCFG.hard)
+      : this.shuffle([...lessonOf(this.trip).letters]).sort((a, b) => (miss[b] ?? 0) - (miss[a] ?? 0));
     const p = this.player;
     p.r = LCFG.radius;
     p.len = this.targetLen();
@@ -112,43 +126,57 @@ export class LetterWorld extends World {
 
   /** Poznane wcześniej litery do powtórki: najpierw mylone, potem jeszcze nieumiane. */
   private reviews(pr: LetterProgress, n: number) {
-    const fresh = lessonOf(this.trip).letters;
+    const fresh = this.letters;
     const old = this.shuffle(knownBefore(this.trip).filter((l) => !fresh.includes(l)));
     const weight = (l: string) => (pr.miss[l] ?? 0) * 10 + Math.max(0, MASTERED - (pr.good[l] ?? 0));
     return old.sort((a, b) => weight(b) - weight(a)).slice(0, n);
   }
 
-  /** Wyzwanie: wszystkie nowe litery i powtórka, a w pierwszej wyprawie nowe po dwa razy. */
+  /** Wyzwanie: najpierw mylone litery, potem wszystkie nowe i zwykła powtórka. Brakujące miejsca zajmują nowe. */
   private quiz(pr: LetterProgress): Task[] {
-    const fresh = this.shuffle([...lessonOf(this.trip).letters]);
-    const list = [...fresh, ...this.reviews(pr, LCFG.feed - fresh.length)];
+    const fresh = this.letters;
+    const old = this.reviews(pr, LCFG.feed - fresh.length);
+    const list = [...old.filter((l) => pr.miss[l]), ...fresh, ...old.filter((l) => !pr.miss[l])];
     for (let i = 0; list.length < LCFG.feed; i++) list.push(fresh[i % fresh.length]);
     return list.map((letter) => ({ stage: 'feed', letter, need: 1, others: 3 }));
   }
 
   private plan(pr: LetterProgress): Task[] {
-    const lesson = lessonOf(this.trip);
-    const fresh = lesson.letters;
+    const fresh = this.letters;
     const review = this.reviews(pr, LCFG.reviews);
-    const out: Task[] = fresh.map((letter) => ({ stage: 'meet', letter, need: LCFG.meet, others: 0 }));
-    const add = (stage: Stage, list: string[], others: (i: number) => number) => {
+    const hard = review.filter((l) => pr.miss[l]);
+    // Mylone litery przypominamy na początku, ale krócej niż nowe.
+    const out: Task[] = [
+      ...hard.map((letter): Task => ({ stage: 'meet', letter, need: 1, others: 0 })),
+      ...fresh.map((letter): Task => ({ stage: 'meet', letter, need: LCFG.meet, others: 0 })),
+    ];
+    const add = (stage: Stage, list: string[], others: (i: number) => number, keep = 0) => {
       // Ta sama litera nie pojawia się dwa razy z rzędu, jeśli da się tego uniknąć.
       for (let i = 1; i < list.length; i++) {
         if (list[i] !== list[i - 1]) continue;
-        const j = list.findIndex((l, k) => l !== list[i] && list[k - 1] !== list[i] && list[k + 1] !== list[i]);
+        const j = list.findIndex((l, k) => k >= keep && l !== list[i] && list[k - 1] !== list[i] && list[k + 1] !== list[i]);
         if (j >= 0) [list[i], list[j]] = [list[j], list[i]];
       }
       list.forEach((letter, i) => out.push({ stage, letter, need: 1, others: others(i) }));
     };
-    const finds: string[] = [];
+    const finds: string[] = [...hard];
     for (let i = 0; i < LCFG.finds; i++) finds.push(...this.shuffle([...fresh]));
-    add('find', finds.concat(this.shuffle(review)), (i) => (i < 3 ? 2 : i < 6 ? 3 : 4));
-    const word = lesson.words[Math.floor(this.rng() * lesson.words.length)];
+    add('find', finds.concat(this.shuffle(review.filter((l) => !pr.miss[l]))), (i) => (i < 3 ? 2 : i < 6 ? 3 : 4), hard.length);
+    const word = this.pickWord();
     [...word.text].forEach((letter, pos) => out.push({ stage: 'word', letter, need: 1, others: 2, word, pos }));
     const menu = this.shuffle([...fresh]);
     while (menu.length < LCFG.feed) menu.push(...this.shuffle([...fresh]));
     add('feed', menu.slice(0, LCFG.feed), () => 3);
     return out;
+  }
+
+  /** Słowo z lekcji, a w powtórce znane słowo z jak największą liczbą trudnych liter. */
+  private pickWord(): Word {
+    if (!this.review) return this.shuffle([...lessonOf(this.trip).words])[0];
+    const known = knownBefore(this.trip);
+    const words = this.shuffle(LESSONS.flatMap((l) => l.words).filter((w) => [...w.text].every((c) => known.includes(c))));
+    const hits = (w: Word) => this.letters.filter((l) => w.text.includes(l)).length;
+    return words.sort((a, b) => hits(b) - hits(a))[0];
   }
 
   private targetLen() {
@@ -240,7 +268,7 @@ export class LetterWorld extends World {
       if (d < LCFG.clear || spots.some((s) => Math.hypot(s.x - x, s.y - y) < LCFG.spread)) continue;
       spots.push({ x, y, d });
     }
-    const pool = this.shuffle([...new Set([...lessonOf(this.trip).letters, ...knownBefore(this.trip)])]
+    const pool = this.shuffle([...new Set([...this.letters, ...knownBefore(this.trip)])]
       .filter((l) => l !== t.letter && !soundsLike(l, t.letter)));
     const kinds = [t.letter, ...pool.slice(0, t.others)];
     // Od najbliższych miejsc: w każdej kolejnej grupie jest cały zestaw liter, więc właściwa nigdy nie jest daleko.
@@ -385,13 +413,24 @@ export class LetterWorld extends World {
   }
 }
 
+/** Zapisuje nowe pomyłki od razu, żeby nie przepadły, gdy dziecko przerwie wyprawę. */
+export function noteMistakes(pr: LetterProgress, w: LetterWorld) {
+  for (const [l, ok] of w.score) {
+    if (ok || w.noted.has(l)) continue;
+    w.noted.add(l);
+    pr.miss[l] = Math.min(3, (pr.miss[l] ?? 0) + 1);
+  }
+}
+
 /** Dopisuje wynik ukończonej wyprawy do postępów dziecka. */
 export function learn(pr: LetterProgress, w: LetterWorld) {
+  noteMistakes(pr, w);
   for (const [l, ok] of w.score) {
-    if (ok) {
-      pr.good[l] = (pr.good[l] ?? 0) + 1;
-      pr.miss[l] = Math.max(0, (pr.miss[l] ?? 0) - 1);
-    } else pr.miss[l] = Math.min(3, (pr.miss[l] ?? 0) + 1);
+    if (!ok) continue;
+    pr.good[l] = (pr.good[l] ?? 0) + 1;
+    pr.miss[l] = Math.max(0, (pr.miss[l] ?? 0) - 1);
   }
-  pr.trip = w.trip + 1;
+  // Powtórka nie zabiera nowych liter: przyjdą zaraz po niej.
+  if (!w.review) pr.trip = w.trip + 1;
+  pr.reviewed = w.review;
 }

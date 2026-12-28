@@ -36,7 +36,7 @@ Gra włącza pełny ekran po wybraniu trybu, a gdy ktoś z niego wyjdzie, staje 
 - Każda wyprawa zaczyna się wyzwaniem: pięć liter dla Strażnika z rzędu bez pomyłki daje od razu bilet. Pomyłka zeruje licznik, a po trzeciej zaczyna się lekcja. Ona też kończy się biletem.
 - Lekcja uczy trzech liter: poznaj, znajdź wśród innych, ułóż słowo, nakarm Strażnika. Nie ma zegara ani przegranej.
 - Każda litera ma kilka kopii rozrzuconych daleko od siebie. Po trafieniu znikają wszystkie, a nowe pojawiają się, gdy głos skończy mówić.
-- 11 wypraw obejmuje cały alfabet, najpierw wielkimi literami, potem małymi. Mylone litery wracają częściej.
+- 11 wypraw obejmuje cały alfabet, najpierw wielkimi literami, potem małymi. Mylone litery idą zawsze pierwsze, a gdy są co najmniej trzy, następna wyprawa jest powtórką bez nowych liter.
 - Bilet przepada po 30 sekundach rundy albo gdy runda się skończy.
 - **Panel rodzica:** przytrzymaj logo w menu przez 3 sekundy. Są tam postępy, wybór wyprawy, nagrywanie głosu i arena bez biletu.
 - Nagrania zostają w pamięci przeglądarki. Bez nich mówi głos wbudowany w grę (`public/voice`), nagrany modelem OmniVoice: głos zaprojektowany opisem („female, young adult, moderate pitch”), jedna próbka jako wzorzec i kilka podejść do każdej kwestii, z których rozpoznawanie mowy wybiera najlepsze. Wagi modelu mają licencję CC-BY-NC, więc przed zarabianiem na grze trzeba sprawdzić, czy obejmuje ona też nagrania.

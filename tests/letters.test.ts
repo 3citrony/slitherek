@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { isSmall, knownBefore, LESSONS, LETTERS, soundsLike, TRIPS, upper, type LetterProgress } from '../src/sim/alphabet';
-import { LCFG, learn, LetterWorld, type LetterNews } from '../src/sim/letters';
+import { LCFG, learn, LetterWorld, noteMistakes, type LetterNews } from '../src/sim/letters';
 import { SCRIPT, voiceFile } from '../src/voice';
 
 const DT = 1 / 50;
@@ -116,6 +116,7 @@ describe('wyprawa', () => {
 
     play(w, (n) => n.some((x) => x.type === 'task' && x.task.stage === 'find'));
     const b = w.bubbles.find((x) => x.letter !== w.task!.letter)!;
+    w.bubbles = [b];
     for (let i = 0; i < 0.5 / DT; i++) w.step(DT);
     w.talking = true;
     b.x = w.player.x + 20;
@@ -207,9 +208,58 @@ describe('postępy', () => {
     const w = make(pr);
     w.score.set('T', true).set('E', false);
     learn(pr, w);
-    expect(pr).toEqual({ trip: 2, good: { T: 1 }, miss: { T: 0, E: 1 } });
+    expect(pr).toEqual({ trip: 2, good: { T: 1 }, miss: { T: 0, E: 1 }, reviewed: false });
     const next = make(pr);
     expect(next.tasks.some((t) => t.stage === 'find' && t.letter === 'E')).toBe(true);
+  });
+
+  it('jedna lub dwie mylone litery otwierają wyzwanie i lekcję', () => {
+    for (let seed = 1; seed < 6; seed++) {
+      const pr = { ...fresh(5), miss: { K: 1, S: 2 } };
+      const w = new LetterWorld({ seed, name: 'T', skin: 0, progress: pr, challenge: true });
+      expect(w.review).toBe(false);
+      expect(w.tasks.slice(0, 2).map((t) => t.letter)).toEqual(['S', 'K']);
+      for (const l of LESSONS[5].letters) expect(w.tasks.map((t) => t.letter)).toContain(l);
+      const lesson = make(pr, seed).tasks;
+      expect(lesson.slice(0, 2).map((t) => [t.stage, t.letter])).toEqual([['meet', 'S'], ['meet', 'K']]);
+      expect(lesson.filter((t) => t.stage === 'find').slice(0, 2).map((t) => t.letter).sort()).toEqual(['K', 'S']);
+    }
+  });
+
+  it('trzy mylone litery dają powtórkę, a po niej zawsze nowe litery', () => {
+    const pr: LetterProgress = { ...fresh(5), miss: { K: 3, S: 2, T: 3, D: 1 } };
+    const w = new LetterWorld({ seed: 2, name: 'T', skin: 0, progress: pr, challenge: true });
+    expect(w.review).toBe(true);
+    expect([...w.letters].sort()).toEqual(['K', 'S', 'T']);
+    expect(new Set(w.tasks.slice(0, 4).map((t) => t.letter))).toEqual(new Set(['K', 'S', 'T', 'D']));
+    play(w, () => false);
+    learn(pr, w);
+    expect(pr).toMatchObject({ trip: 5, reviewed: true, miss: { K: 2, S: 1, T: 2, D: 0 } });
+    const next = make(pr);
+    expect(next.review).toBe(false);
+    expect([...next.letters].sort()).toEqual([...LESSONS[5].letters].sort());
+    learn(pr, next);
+    expect(make(pr).review).toBe(true);
+  });
+
+  it('każdą powtórkę da się przejść jako lekcję', () => {
+    for (let t = 1; t < TRIPS; t += 3) {
+      const miss = Object.fromEntries(knownBefore(t).slice(-3).map((l) => [l, 1]));
+      const w = make({ ...fresh(t), miss }, t);
+      expect(w.review).toBe(true);
+      expect(play(w, () => false).at(-1)!.type).toBe('done');
+    }
+  });
+
+  it('pomyłka zapisuje się od razu i tylko raz', () => {
+    const pr = fresh(1);
+    const w = make(pr);
+    w.score.set('T', false);
+    noteMistakes(pr, w);
+    noteMistakes(pr, w);
+    expect(pr.miss).toEqual({ T: 1 });
+    learn(pr, w);
+    expect(pr.miss).toEqual({ T: 1 });
   });
 
   it('po wielkich literach przychodzą małe', () => {

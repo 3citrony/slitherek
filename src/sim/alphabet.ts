@@ -69,6 +69,8 @@ export interface LetterProgress {
   trip: number;
   /** Wyprawy, w których dziecko trafiało literę za pierwszym razem. */
   good: Record<string, number>;
+  /** Ostatnia wyprawa była powtórką trudnych liter; dwie z rzędu się nie zdarzają. */
+  reviewed?: boolean;
   /** Niedawne pomyłki; im więcej, tym częściej litera wraca. */
   miss: Record<string, number>;
 }
