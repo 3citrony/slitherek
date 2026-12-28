@@ -50,7 +50,7 @@ describe('wyprawa', () => {
       expect(w.phase, `wyprawa ${t}`).toBe('over');
       expect(news.at(-1)!.type).toBe('done');
       expect(w.elapsed).toBeLessThan(300);
-      expect(w.fed).toBeGreaterThanOrEqual(LCFG.lessonFeed - 1);
+      expect(w.fed).toBeGreaterThanOrEqual(w.tasks.filter((t) => t.stage === 'feed').length - 1);
     }
   });
 
@@ -122,6 +122,34 @@ describe('wyprawa', () => {
         if (left > 1) play(w, (n) => n.some((x) => x.type === 'task'));
       }
     }
+  });
+
+  it('Strażnik prosi raz o każdą ćwiczoną literę', () => {
+    for (let trip = 0; trip < TRIPS; trip++) {
+      const { tasks } = make({ ...fresh(trip), miss: trip > 2 ? { A: 1 } : {} }, trip + 1);
+      const of = (s: string) => tasks.filter((t) => t.stage === s).map((t) => t.letter);
+      expect(new Set(of('feed')).size).toBe(of('feed').length);
+      for (const l of [...of('meet'), ...of('clear')]) expect(of('feed')).toContain(l);
+    }
+  });
+
+  it('wąż przyspiesza tylko do dalekich liter, gdy zostało ich mało', () => {
+    const w = make();
+    play(w, (n) => n.some((x) => x.type === 'task' && x.task.stage === 'clear'));
+    const speed = (left: number, dist: number) => {
+      const b = { ...w.bubbles[0], letter: w.task!.letter, vx: 0, vy: 0 };
+      const far = { ...b, letter: '?', x: 1300, y: 1300 };
+      for (let i = 0; i < 2 / DT; i++) {
+        w.player.x = w.player.y = 0;
+        w.bubbles = [{ ...b, x: dist, y: 0 }, ...Array.from({ length: left - 1 }, () => ({ ...far }))];
+        w.step(DT);
+      }
+      return w.player.speed();
+    };
+    const all = speed(6, 1000);
+    expect(speed(1, 1000)).toBeGreaterThan(all * 2);
+    expect(speed(3, 1000)).toBeGreaterThan(all * 1.5);
+    expect(speed(1, 300)).toBeCloseTo(all, 0);
   });
 
   it('dopóki głos mówi, nie ma nowych liter ani reakcji na pomyłki', () => {

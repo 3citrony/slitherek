@@ -207,11 +207,13 @@ i { font-style: normal; }
 .slots b { width: clamp(30px, 9.5vw, 50px); height: 60px; display: grid; place-items: center; border-radius: 12px; border: 3px dashed #6872ab; color: #6872ab; font-size: clamp(26px, 8.5vw, 42px); line-height: 1; font-weight: 800; }
 .slots .now { border-color: var(--gold); color: var(--gold); }
 .slots .full { border: 3px solid var(--go); background: var(--go); color: #06281e; text-shadow: none; }
-.quiz { display: flex; justify-content: center; gap: 22px; margin-top: 10px; font-size: 26px; line-height: 1; }
+.quiz { display: flex; justify-content: center; align-items: flex-end; gap: 18px; margin-top: 8px; font-size: 24px; line-height: 1; }
 .quiz[hidden] { display: none; }
-.quiz i { font-style: normal; opacity: .28; filter: grayscale(1); transition: opacity .2s, scale .25s; display: inline-block; margin: 0 2px; }
-.quiz i.on { opacity: 1; filter: none; scale: 1.12; }
-.letters .banner { top: 30%; pointer-events: none; }
+.quiz span { display: flex; }
+.quiz i { font-style: normal; opacity: .4; filter: grayscale(1); margin: 0 2px; text-align: center; }
+.quiz i.on { opacity: 1; filter: none; }
+.quiz b { display: block; margin-bottom: 2px; font-size: 24px; font-weight: 800; color: #fff; }
+.letters .banner { top: max(30%, 236px); pointer-events: none; }
 .mark.goal i { left: -14px; top: -20px; border-width: 20px; border-left-width: 32px; border-right: 0; }
 
 /* złoty bilet */
@@ -253,6 +255,9 @@ i { font-style: normal; }
 .row.on .rec { background: var(--hot); }
 
 @media (max-height: 620px) {
+  .letters .banner { top: 48%; }
+  .quiz { margin-top: 2px; font-size: 18px; }
+  .quiz b { font-size: 17px; }
   .ask { min-height: 64px; margin-top: 4px; }
   .ask em { font-size: 38px; }
   .ask .glyph { font-size: 52px; }

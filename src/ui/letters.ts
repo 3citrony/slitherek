@@ -61,16 +61,22 @@ export class LettersUI {
     if (html !== this.last) this.h.ask.innerHTML = this.last = html;
   }
 
-  /** Gwiazdki: w wyzwaniu za litery z rzędu (obok serduszka, czyli próby), a przy czyszczeniu planszy za każdą złapaną. */
+  /** Gwiazdki: w wyzwaniu za litery z rzędu (obok serduszka, czyli próby), w lekcji pod każdą złapaną literą. */
   private quiz(w: LetterWorld) {
     const e = this.h.quiz;
-    const clear = w.tasks.filter((t) => t.stage === 'clear');
-    const on = w.challenge || w.task?.stage === 'clear';
+    const stage = w.task?.stage;
+    const on = w.challenge || stage === 'clear' || stage === 'feed';
     e.hidden = !on;
     if (!on) return;
-    const all = w.challenge ? w.tasks.length : clear.length;
-    const done = w.challenge ? Math.max(0, w.at) + (w.bubbles.length || w.at < 0 ? 0 : 1) : all - w.bubbles.length;
-    const html = `<span>${Array.from({ length: all }, (_, i) => `<i class="${i < done ? 'on' : ''}">⭐</i>`).join('')}</span>${w.challenge ? `<span>${Array.from({ length: LCFG.tries }, (_, i) => `<i class="${i < w.tries ? 'on' : ''}">❤️</i>`).join('')}</span>` : ''}`;
+    const list = w.tasks.flatMap((t, i) => (w.challenge || t.stage === stage ? [{ letter: t.letter, i }] : []));
+    // Zaliczone: wcześniejsze zadania i to bieżące, gdy litera jest już złapana.
+    const got = (i: number) => i < w.at || (i === w.at && w.caught);
+    // Przy czyszczeniu planszy litery widać od początku, alfabetycznie. Strażnik pyta głosem, więc tam dopiero po złapaniu.
+    if (stage === 'clear') list.sort((a, b) => a.letter.localeCompare(b.letter, 'pl') || a.i - b.i);
+    const stars = list.map(({ letter: l, i }) =>
+      `<i class="${got(i) ? 'on' : ''}"><b>${stage === 'clear' || got(i) ? esc(w.glyph(l)) : '&nbsp;'}</b>⭐</i>`).join('');
+    const hearts = Array.from({ length: LCFG.tries }, (_, i) => `<i class="${i < w.tries ? 'on' : ''}">❤️</i>`).join('');
+    const html = `<span>${stars}</span>${w.challenge ? `<span>${hearts}</span>` : ''}`;
     if (html !== this.lastQuiz) e.innerHTML = this.lastQuiz = html;
   }
 

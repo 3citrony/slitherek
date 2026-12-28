@@ -18,7 +18,8 @@ export const LCFG = {
   reviews: 3,
   hard: 3, // tyle mylonych liter daje osobną wyprawę z powtórką
   feed: 5, // litery w wyzwaniu
-  lessonFeed: 3, // litery dla Strażnika na koniec lekcji
+  rush: 1.5, // o tyle razy szybciej płynie wąż do ostatniej, dalekiej litery przy czyszczeniu planszy
+  near: 350, // bliżej litery wąż płynie już zwykłym tempem
   tries: 3, // tyle pomyłek w wyzwaniu, zanim zacznie się lekcja
 };
 
@@ -161,8 +162,8 @@ export class LetterWorld extends World {
     }
     const word = this.pickWord();
     [...word.text].forEach((letter, pos) => out.push({ stage: 'word', letter, others: 2, word, pos }));
-    const menu = this.shuffle([...fresh]);
-    for (let i = 0; i < LCFG.lessonFeed; i++) out.push({ stage: 'feed', letter: menu[i % menu.length], others: 3 });
+    // Strażnik prosi raz o każdą ćwiczoną literę.
+    for (const letter of this.shuffle([...new Set([...fresh, ...review])])) out.push({ stage: 'feed', letter, others: 3 });
     return out;
   }
 
@@ -175,6 +176,16 @@ export class LetterWorld extends World {
     return words.sort((a, b) => hits(b) - hits(a))[0];
   }
 
+  /** Mnożnik prędkości przy czyszczeniu planszy: rośnie, gdy zostało mało liter, a szukana jest daleko. */
+  private rush() {
+    const g = this.task?.stage === 'clear' && !this.resting ? this.goal : null;
+    if (!g) return 1;
+    const total = this.tasks.filter((t) => t.stage === 'clear').length;
+    const few = 1 - (this.bubbles.length - 1) / Math.max(1, total - 1);
+    const far = Math.min(1, Math.max(0, (Math.hypot(g.x - this.player.x, g.y - this.player.y) - LCFG.near) / 300));
+    return 1 + LCFG.rush * few * far;
+  }
+
   private targetLen() {
     return (this.beads.length * 2 + 6) * this.player.spacing;
   }
@@ -184,6 +195,8 @@ export class LetterWorld extends World {
     this.elapsed += dt;
     const p = this.player;
     p.tickTimers(dt);
+    const rush = LCFG.speedMul * this.rush();
+    p.speedMul += (rush - p.speedMul) * Math.min(1, dt * 3);
     p.len = Math.min(this.targetLen(), p.len + 90 * dt);
     p.move(dt);
     const h = this.half - p.r;
@@ -216,6 +229,11 @@ export class LetterWorld extends World {
   /** Głos mówi. Limit czasu chroni przed utknięciem, gdy urządzenie nie zgłosi końca dźwięku. */
   private get hushed() {
     return this.talking && this.talkT < LCFG.talkMax;
+  }
+
+  /** Litera z bieżącego zadania jest już złapana. */
+  get caught() {
+    return this.resting && this.at >= 0;
   }
 
   /** Bańka, do której prowadzi strzałka: po podpowiedzi albo zawsze przy czyszczeniu planszy. */
