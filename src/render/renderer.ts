@@ -429,7 +429,7 @@ export class Renderer {
     const x = this.world.x + s.x * this.zoom;
     const y = this.world.y + s.y * this.zoom;
     // W literkach bańka schowana pod paskiem i poleceniem też wymaga strzałki.
-    const top = w instanceof LetterWorld ? 235 : 200;
+    const top = w instanceof LetterWorld ? 260 : 200;
     const covered = w instanceof LetterWorld && y < top - 30 && Math.abs(x - width / 2) < 250;
     if (x > 0 && x < width && y > 0 && y < height && !covered) return;
     const a = Math.atan2(y - height / 2, x - width / 2);
