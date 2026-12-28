@@ -30,13 +30,6 @@ describe('alfabet', () => {
     expect([...all].sort()).toEqual(LETTERS.map((l) => l.id).sort());
   });
 
-  it('słowa składają się tylko z liter już poznanych', () => {
-    LESSONS.forEach((l, i) => {
-      const known = knownBefore(i + 1);
-      for (const w of l.words) for (const c of w.text) expect(known, w.text).toContain(c);
-    });
-  });
-
   it('przykład zawiera swoją literę', () => {
     for (const l of LETTERS) expect(upper(l.word)).toContain(l.id);
   });
@@ -56,7 +49,7 @@ describe('wyprawa', () => {
 
   it('bez ruchu dziecka nic złego się nie dzieje, a po chwili jest podpowiedź', () => {
     const w = make();
-    play(w, (n) => n.some((x) => x.type === 'task' && x.task.stage === 'word'));
+    play(w, (n) => n.some((x) => x.type === 'task' && x.task.stage === 'feed'));
     expect(w.hint).toBe(false);
     w.bubbles = w.bubbles.map((b) => ({ ...b, cool: 99 }));
     for (let i = 0; i < (LCFG.hintAfter + 1) / DT; i++) w.step(DT);
@@ -66,7 +59,7 @@ describe('wyprawa', () => {
 
   it('zła litera nie zabiera niczego, tylko się odbija', () => {
     const w = make();
-    play(w, (n) => n.some((x) => x.type === 'task' && x.task.stage === 'word'));
+    play(w, (n) => n.some((x) => x.type === 'task' && x.task.stage === 'feed'));
     const beads = w.beads.length;
     const target = w.task!.letter;
     const news = play(w, (n) => n.filter((x) => x.type === 'wrong').length === 2, (l, t) => l !== t);
@@ -81,7 +74,7 @@ describe('wyprawa', () => {
   it('litery są rozrzucone daleko od siebie i od głowy, a każda ma kilka kopii', () => {
     for (let seed = 1; seed < 9; seed++) {
       const w = make(fresh(4), seed);
-      const news = play(w, (n) => n.some((x) => x.type === 'task' && x.task.stage === 'word'));
+      const news = play(w, (n) => n.some((x) => x.type === 'task' && x.task.stage === 'feed'));
       expect(news.length).toBeGreaterThan(0);
       const count = new Map<string, number>();
       w.bubbles.forEach((b, i) => {
@@ -98,7 +91,7 @@ describe('wyprawa', () => {
     const w = make();
     play(w, (n) => n.some((x) => x.type === 'right'));
     expect(w.bubbles).toHaveLength(0);
-    play(w, (n) => n.some((x) => x.type === 'task' && x.task.stage === 'word'));
+    play(w, (n) => n.some((x) => x.type === 'task' && x.task.stage === 'feed'));
     expect(w.bubbles.length).toBeGreaterThan(8);
     play(w, (n) => n.some((x) => x.type === 'right'));
     expect(w.bubbles).toHaveLength(0);
@@ -162,7 +155,7 @@ describe('wyprawa', () => {
     w.step(DT);
     expect(w.bubbles.length).toBeGreaterThan(0);
 
-    play(w, (n) => n.some((x) => x.type === 'task' && x.task.stage === 'word'));
+    play(w, (n) => n.some((x) => x.type === 'task' && x.task.stage === 'feed'));
     const b = w.bubbles.find((x) => x.letter !== w.task!.letter)!;
     w.bubbles = [b];
     for (let i = 0; i < 0.5 / DT; i++) w.step(DT);
@@ -317,7 +310,7 @@ describe('postępy', () => {
 });
 
 describe('głos', () => {
-  it('każde polecenie, litera i słowo ma wbudowany plik', () => {
+  it('każde polecenie, litera i przykład ma wbudowany plik', () => {
     for (const { part } of SCRIPT.flatMap((g) => g.items)) expect(existsSync(`public/voice/${voiceFile(part.id)}`), part.id).toBe(true);
   });
 });

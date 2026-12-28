@@ -1,4 +1,4 @@
-/** Litery, przykłady i słowa trybu nauki. Kolejność wypraw: słowa używają tylko liter już poznanych. */
+/** Litery, przykłady i kolejność wypraw trybu nauki. */
 export interface Letter {
   id: string;
   /** Nazwa litery wymawiana przez głos gry. */
@@ -30,26 +30,8 @@ export const letter = (id: string) => byId.get(id)!;
 /** „jak arbuz”, a dla liter ze środka wyrazu „jak w słowie tygrys”. */
 export const example = (l: Letter) => (upper(l.word).startsWith(l.id) ? `jak ${l.word}` : `jak w słowie ${l.word}`);
 
-export interface Word { text: string; emoji: string }
-export interface Lesson { letters: string[]; words: Word[] }
-const lesson = (letters: string, ...words: [string, string][]): Lesson => ({
-  letters: [...letters],
-  words: words.map(([text, emoji]) => ({ text, emoji })),
-});
-
-export const LESSONS: Lesson[] = [
-  lesson('AMO', ['MAMA', '👩']),
-  lesson('TEL', ['TATA', '👨'], ['LATO', '☀️'], ['LAMA', '🦙']),
-  lesson('IKD', ['KOT', '🐱'], ['DOM', '🏠'], ['OKO', '👁️']),
-  lesson('SNP', ['NOS', '👃'], ['SOK', '🥤'], ['PIES', '🐶']),
-  lesson('RBU', ['BUT', '👟'], ['ROBOT', '🤖'], ['KRAB', '🦀']),
-  lesson('YJW', ['RYBA', '🐟'], ['WODA', '💧'], ['JAJO', '🥚']),
-  lesson('CGZ', ['CYRK', '🎪'], ['ZEBRA', '🦓'], ['ZEGAR', '⏰']),
-  lesson('ŁHF', ['ŁAPA', '🐾'], ['FALA', '🌊'], ['HOTEL', '🏨']),
-  lesson('ŻÓŚ', ['ŻABA', '🐸'], ['KRÓL', '🤴'], ['ŚLIMAK', '🐌']),
-  lesson('ĄĘĆ', ['WĄŻ', '🐍'], ['RĘKA', '✋'], ['LIŚĆ', '🍁']),
-  lesson('ŃŹ', ['KOŃ', '🐴'], ['ŹREBAK', '🐎']),
-];
+/** Nowe litery kolejnych wypraw. */
+export const LESSONS = ['AMO', 'TEL', 'IKD', 'SNP', 'RBU', 'YJW', 'CGZ', 'ŁHF', 'ŻÓŚ', 'ĄĘĆ', 'ŃŹ'].map((s) => ({ letters: [...s] }));
 
 /** Litery, które brzmią tak samo, nie mogą pływać obok siebie. */
 export const soundsLike = (a: string, b: string) => a !== b && 'UÓ'.includes(a) && 'UÓ'.includes(b);

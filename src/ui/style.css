@@ -203,10 +203,6 @@ i { font-style: normal; }
 .ask em { font-style: normal; font-size: 58px; line-height: 1.2; }
 .ask .glyph { font-size: 84px; line-height: 1; font-weight: 800; min-width: 60px; }
 .ask .glyph svg { width: 68px; height: 68px; display: block; }
-.slots { display: flex; gap: 5px; }
-.slots b { width: clamp(30px, 9.5vw, 50px); height: 60px; display: grid; place-items: center; border-radius: 12px; border: 3px dashed #6872ab; color: #6872ab; font-size: clamp(26px, 8.5vw, 42px); line-height: 1; font-weight: 800; }
-.slots .now { border-color: var(--gold); color: var(--gold); }
-.slots .full { border: 3px solid var(--go); background: var(--go); color: #06281e; text-shadow: none; }
 .quiz { display: flex; justify-content: center; align-items: flex-end; gap: 18px; margin-top: 8px; font-size: 24px; line-height: 1; }
 .quiz[hidden] { display: none; }
 .quiz span { display: flex; }
@@ -261,5 +257,4 @@ i { font-style: normal; }
   .ask { min-height: 64px; margin-top: 4px; }
   .ask em { font-size: 38px; }
   .ask .glyph { font-size: 52px; }
-  .slots b { height: 44px; }
 }
