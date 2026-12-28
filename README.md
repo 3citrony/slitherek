@@ -37,7 +37,7 @@ Gra włącza pełny ekran po wybraniu trybu, a gdy ktoś z niego wyjdzie, staje 
 - 11 wypraw obejmuje cały alfabet, najpierw wielkimi literami, potem małymi. Mylone litery wracają częściej.
 - Bilet przepada po 30 sekundach rundy albo gdy runda się skończy.
 - **Panel rodzica:** przytrzymaj logo w menu przez 3 sekundy. Są tam postępy, wybór wyprawy, nagrywanie głosu i arena bez biletu.
-- Nagrania zostają w pamięci przeglądarki. Bez nich mówi głos wbudowany w grę (`public/voice`), przygotowany syntezatorem Piper z polskim głosem „gosia” (licencja CC0).
+- Nagrania zostają w pamięci przeglądarki. Bez nich mówi głos wbudowany w grę (`public/voice`), nagrany modelem OmniVoice: głos zaprojektowany opisem („female, young adult, moderate pitch”), jedna próbka jako wzorzec i kilka podejść do każdej kwestii, z których rozpoznawanie mowy wybiera najlepsze. Wagi modelu mają licencję CC-BY-NC, więc przed zarabianiem na grze trzeba sprawdzić, czy obejmuje ona też nagrania.
 
 ## Zasady areny
 

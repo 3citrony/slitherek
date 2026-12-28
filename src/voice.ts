@@ -44,7 +44,7 @@ export const voiceFile = (id: string) =>
   `${[...id].map((c) => (/[a-z0-9]/i.test(c) ? c : c === ':' ? '-' : `_${c.charCodeAt(0).toString(16)}`)).join('')}.mp3`;
 
 /** Podbij po podmianie plików, żeby telefon nie odtwarzał starych z pamięci podręcznej. */
-const VOICE = 2;
+const VOICE = 3;
 
 const open = () =>
   new Promise<IDBDatabase>((ok, no) => {
