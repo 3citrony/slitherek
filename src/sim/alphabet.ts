@@ -1,7 +1,7 @@
 /** Litery, przykłady i słowa trybu nauki. Kolejność wypraw: słowa używają tylko liter już poznanych. */
 export interface Letter {
   id: string;
-  /** Zapis głoski dla syntezatora mowy; nagranie rodzica ma pierwszeństwo. */
+  /** Nazwa litery wymawiana przez głos gry. */
   say: string;
   word: string;
   emoji: string;
@@ -10,17 +10,17 @@ export interface Letter {
 const L = (id: string, say: string, word: string, emoji: string): Letter => ({ id, say, word, emoji });
 
 export const LETTERS: Letter[] = [
-  L('A', 'a', 'arbuz', '🍉'), L('M', 'mmm', 'motyl', '🦋'), L('O', 'o', 'okulary', '👓'),
-  L('T', 't', 'tort', '🎂'), L('E', 'e', 'ekran', '🖥️'), L('L', 'l', 'lew', '🦁'),
-  L('I', 'i', 'indyk', '🦃'), L('K', 'k', 'kot', '🐱'), L('D', 'd', 'dom', '🏠'),
-  L('S', 'sss', 'słoń', '🐘'), L('N', 'nnn', 'nos', '👃'), L('P', 'p', 'pies', '🐶'),
-  L('R', 'rrr', 'ryba', '🐟'), L('B', 'b', 'banan', '🍌'), L('U', 'u', 'ucho', '👂'),
-  L('Y', 'y', 'tygrys', '🐯'), L('J', 'j', 'jabłko', '🍎'), L('W', 'www', 'wieloryb', '🐳'),
-  L('C', 'c', 'cytryna', '🍋'), L('G', 'g', 'gitara', '🎸'), L('Z', 'zzz', 'zebra', '🦓'),
-  L('Ł', 'ł', 'łódka', '⛵'), L('H', 'h', 'hamburger', '🍔'), L('F', 'fff', 'flaga', '🚩'),
-  L('Ż', 'żżż', 'żaba', '🐸'), L('Ó', 'u', 'król', '🤴'), L('Ś', 'śśś', 'świnka', '🐷'),
-  L('Ą', 'ą', 'wąż', '🐍'), L('Ę', 'ę', 'księżyc', '🌙'), L('Ć', 'ć', 'liść', '🍁'),
-  L('Ń', 'ń', 'koń', '🐴'), L('Ź', 'źźź', 'źrebak', '🐎'),
+  L('A', 'a', 'arbuz', '🍉'), L('M', 'em', 'motyl', '🦋'), L('O', 'o', 'okulary', '👓'),
+  L('T', 'te', 'tort', '🎂'), L('E', 'e', 'ekran', '🖥️'), L('L', 'el', 'lew', '🦁'),
+  L('I', 'i', 'indyk', '🦃'), L('K', 'ka', 'kot', '🐱'), L('D', 'de', 'dom', '🏠'),
+  L('S', 'es', 'słoń', '🐘'), L('N', 'en', 'nos', '👃'), L('P', 'pe', 'pies', '🐶'),
+  L('R', 'er', 'ryba', '🐟'), L('B', 'be', 'banan', '🍌'), L('U', 'u', 'ucho', '👂'),
+  L('Y', 'y', 'tygrys', '🐯'), L('J', 'jot', 'jabłko', '🍎'), L('W', 'wu', 'wieloryb', '🐳'),
+  L('C', 'ce', 'cytryna', '🍋'), L('G', 'gie', 'gitara', '🎸'), L('Z', 'zet', 'zebra', '🦓'),
+  L('Ł', 'eł', 'łódka', '⛵'), L('H', 'ha', 'hamburger', '🍔'), L('F', 'ef', 'flaga', '🚩'),
+  L('Ż', 'żet', 'żaba', '🐸'), L('Ó', 'o z kreską', 'król', '🤴'), L('Ś', 'eś', 'świnka', '🐷'),
+  L('Ą', 'ą', 'wąż', '🐍'), L('Ę', 'ę', 'księżyc', '🌙'), L('Ć', 'cie', 'liść', '🍁'),
+  L('Ń', 'eń', 'koń', '🐴'), L('Ź', 'ziet', 'źrebak', '🐎'),
 ];
 
 export const upper = (s: string) => s.toLocaleUpperCase('pl');
