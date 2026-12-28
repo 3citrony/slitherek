@@ -156,6 +156,38 @@ describe('wyprawa', () => {
     expect(worst).toBeLessThan(60);
   });
 
+  it('wyzwanie bez pomyłki kończy wyprawę po pięciu literach', () => {
+    for (let t = 0; t < TRIPS; t++) {
+      const w = new LetterWorld({ seed: t + 1, name: 'T', skin: 0, progress: fresh(t), challenge: true });
+      const asked = w.tasks.map((x) => x.letter);
+      for (const l of LESSONS[t % LESSONS.length].letters) expect(asked).toContain(l);
+      const news = play(w, () => false);
+      expect(news.filter((n) => n.type === 'right')).toHaveLength(LCFG.feed);
+      expect(news.at(-1)!.type).toBe('done');
+      expect(w.elapsed).toBeLessThan(60);
+    }
+  });
+
+  it('pomyłka w wyzwaniu zaczyna liczenie od pomylonej litery, a trzecia otwiera lekcję', () => {
+    const w = new LetterWorld({ seed: 4, name: 'T', skin: 0, progress: fresh(2), challenge: true });
+    play(w, (n) => n.filter((x) => x.type === 'right').length === 2);
+    play(w, (n) => n.some((x) => x.type === 'task'));
+    const target = w.task!.letter;
+    const letters = w.tasks.map((t) => t.letter).sort();
+    const wrong = (l: string, t: string) => l !== t;
+    play(w, (n) => n.some((x) => x.type === 'slip'), wrong);
+    expect([w.at, w.tries, w.task!.letter, w.slipped]).toEqual([0, 2, target, true]);
+    expect(w.tasks.map((t) => t.letter).sort()).toEqual(letters);
+    play(w, (n) => n.some((x) => x.type === 'slip'), wrong);
+    play(w, (n) => n.some((x) => x.type === 'lesson'), wrong);
+    expect(w.challenge).toBe(false);
+    expect(w.bubbles).toHaveLength(0);
+    const news = play(w, () => false);
+    expect(news.find((n) => n.type === 'task')).toMatchObject({ task: { stage: 'meet' } });
+    expect(news.at(-1)!.type).toBe('done');
+    expect(w.score.get(target)).toBe(false);
+  });
+
   it('U i Ó nigdy nie pływają razem', () => {
     for (let seed = 1; seed < 12; seed++) {
       const w = make(fresh(8), seed);

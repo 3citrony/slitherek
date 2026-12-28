@@ -15,6 +15,7 @@ const PROMPTS: Record<string, string> = {
   good2: 'Super!',
   good3: 'Świetnie!',
   ticket: 'Brawo! Masz złoty bilet na arenę!',
+  lesson: 'Poćwiczmy razem!',
   locked: 'Najpierw wyprawa po literki, potem arena!',
 };
 const byId = new Map(LETTERS.map((l) => [l.id, l]));

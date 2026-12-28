@@ -1,5 +1,5 @@
 import { isSmall, knownBefore, lessonOf, letter, LETTERS, lower, MASTERED, TRIPS } from '../sim/alphabet';
-import type { LetterWorld } from '../sim/letters';
+import { LCFG, type LetterWorld } from '../sim/letters';
 import type { Marker } from '../render/renderer';
 import type { Save } from '../storage';
 import { P, Recorder, SCRIPT, type Voice } from '../voice';
@@ -12,6 +12,7 @@ const tripName = (t: number) => `${(t % TRIPS) + 1}. ${lessonOf(t).letters.map((
 export class LettersUI {
   private h: Record<string, HTMLElement> = {};
   private last = '';
+  private lastQuiz = '';
   private bannerT = 0;
 
   constructor(private ui: UI, private voice: Voice) {}
@@ -26,11 +27,12 @@ export class LettersUI {
         <div class="bar"><i data-h="fill"></i></div>
         <button class="icon" data-h="mute"></button>
       </div>
+      <div class="quiz" data-h="quiz" hidden></div>
       <button class="ask" data-h="ask" aria-label="Powtórz polecenie"></button>
       <div class="banner" data-h="banner" hidden></div>
       <div class="mark goal" data-h="goal" hidden><i></i></div>`);
     this.h = {};
-    this.last = '';
+    this.last = this.lastQuiz = '';
     el.querySelectorAll<HTMLElement>('[data-h]').forEach((e) => (this.h[e.dataset.h!] = e));
     this.h.pause.onclick = on.pause;
     this.h.ask.onclick = on.repeat;
@@ -40,6 +42,7 @@ export class LettersUI {
   update(w: LetterWorld) {
     if (!this.h.ask?.isConnected) return;
     this.h.fill.style.width = `${w.progress * 100}%`;
+    this.quiz(w);
     const t = w.task;
     if (!t) return;
     const g = (s: string) => esc(w.glyph(s));
@@ -51,11 +54,22 @@ export class LettersUI {
         .map((c, i) => `<b class="${i < done ? 'full' : i === done ? 'now' : ''}">${g(c)}</b>`).join('')}</span>`;
     } else if (t.stage === 'feed') {
       // Pytanie samym głosem. Literę widać dopiero po podpowiedzi albo gdy głosu nie ma.
-      const show = w.hint || !this.voice.audible(t.letter);
+      const show = w.hint || w.slipped || !this.voice.audible(t.letter);
       html = `<em>🐉</em><b class="glyph">${show ? g(t.letter) : ICON.sound}</b>`;
     } else html = `<b class="glyph">${g(t.letter)}</b><em>${letter(t.letter).emoji}</em>`;
     if (t.stage !== 'word') html += ICON.repeat;
     if (html !== this.last) this.h.ask.innerHTML = this.last = html;
+  }
+
+  /** Wyzwanie: talerz na pięć liter i serduszka, czyli pozostałe próby. */
+  private quiz(w: LetterWorld) {
+    const e = this.h.quiz;
+    e.hidden = !w.challenge;
+    if (!w.challenge) return;
+    const done = Math.max(0, w.at) + (w.bubbles.length || w.at < 0 ? 0 : 1);
+    const html = `<span>${w.tasks.map((_, i) => `<i class="${i < done ? 'on' : ''}">⭐</i>`).join('')}</span><span>${
+      Array.from({ length: LCFG.tries }, (_, i) => `<i class="${i < w.tries ? 'on' : ''}">❤️</i>`).join('')}</span>`;
+    if (html !== this.lastQuiz) e.innerHTML = this.lastQuiz = html;
   }
 
   mark(m: Marker) {
