@@ -422,16 +422,23 @@ export class Renderer {
     l.alpha = alpha;
   }
 
-  private mark(out: Marker, s: { x: number; y: number } | null, w: World) {
-    out.visible = false;
-    if (!s || w.phase !== 'running') return;
+  /** Czy punkt widać na ekranie. W literkach bańka schowana pod paskiem i poleceniem się nie liczy. */
+  sees(s: { x: number; y: number }, w: World) {
     const { width, height } = this.app.screen;
     const x = this.world.x + s.x * this.zoom;
     const y = this.world.y + s.y * this.zoom;
-    // W literkach bańka schowana pod paskiem i poleceniem też wymaga strzałki.
-    const top = w instanceof LetterWorld ? 260 : 200;
-    const covered = w instanceof LetterWorld && y < top - 30 && Math.abs(x - width / 2) < 250;
-    if (x > 0 && x < width && y > 0 && y < height && !covered) return;
+    const covered = w instanceof LetterWorld && y < LETTERS_TOP - 30 && Math.abs(x - width / 2) < 250;
+    return x > 0 && x < width && y > 0 && y < height && !covered;
+  }
+
+  private mark(out: Marker, s: { x: number; y: number } | null, w: World) {
+    out.visible = false;
+    if (!s || w.phase !== 'running') return;
+    if (this.sees(s, w)) return;
+    const { width, height } = this.app.screen;
+    const x = this.world.x + s.x * this.zoom;
+    const y = this.world.y + s.y * this.zoom;
+    const top = w instanceof LetterWorld ? LETTERS_TOP : 200;
     const a = Math.atan2(y - height / 2, x - width / 2);
     // Strzałka trzyma się elipsy w środku ekranu, z dala od paneli.
     out.visible = true;
@@ -440,6 +447,9 @@ export class Renderer {
     out.y = Math.max(top, height / 2 + Math.sin(a) * height * 0.3);
   }
 }
+
+/** Wysokość paska, gwiazdek i polecenia w trybie literek. */
+const LETTERS_TOP = 260;
 
 function canvas(size: number) {
   const c = document.createElement('canvas');

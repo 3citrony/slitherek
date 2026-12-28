@@ -126,23 +126,38 @@ describe('wyprawa', () => {
     }
   });
 
-  it('wąż przyspiesza tylko do dalekich liter, gdy zostało ich mało', () => {
-    const w = make();
-    play(w, (n) => n.some((x) => x.type === 'task' && x.task.stage === 'clear'));
-    const speed = (left: number, dist: number) => {
-      const b = { ...w.bubbles[0], letter: w.task!.letter, vx: 0, vy: 0 };
-      const far = { ...b, letter: '?', x: 1300, y: 1300 };
-      for (let i = 0; i < 2 / DT; i++) {
+  it('w lekcji wąż pędzi do niewidocznej litery i zwalnia, gdy ją widać', () => {
+    const speed = (challenge: boolean, dist: number, inSight: boolean) => {
+      const w = new LetterWorld({ seed: 3, name: 'T', skin: 0, progress: fresh(), challenge });
+      play(w, (n) => n.some((x) => x.type === 'task'));
+      const b = { ...w.goal!, vx: 0, vy: 0 };
+      const usual = w.player.speed();
+      w.inSight = inSight;
+      for (let i = 0; i < 3 / DT; i++) {
         w.player.x = w.player.y = 0;
-        w.bubbles = [{ ...b, x: dist, y: 0 }, ...Array.from({ length: left - 1 }, () => ({ ...far }))];
+        w.bubbles = [{ ...b, x: dist, y: 0 }];
         w.step(DT);
       }
-      return w.player.speed();
+      return w.player.speed() / usual;
     };
-    const all = speed(6, 1000);
-    expect(speed(1, 1000)).toBeGreaterThan(all * 2);
-    expect(speed(3, 1000)).toBeGreaterThan(all * 1.5);
-    expect(speed(1, 300)).toBeCloseTo(all, 0);
+    expect(speed(false, 1000, false)).toBeCloseTo(3.5, 1);
+    expect(speed(false, 400, true)).toBeCloseTo(1.75, 1);
+    expect(speed(false, 200, true)).toBeCloseTo(1, 1);
+    // Wyzwanie niczego nie podpowiada, także prędkością.
+    expect(speed(true, 1000, false)).toBeCloseTo(1, 1);
+  });
+
+  it('strzałka działa w całej lekcji, a w wyzwaniu nie', () => {
+    const w = make();
+    const seen = new Set<string>();
+    play(w, () => {
+      if (w.pointer) seen.add(w.task!.stage);
+      return false;
+    });
+    expect([...seen].sort()).toEqual(['clear', 'feed', 'meet']);
+    const c = new LetterWorld({ seed: 3, name: 'T', skin: 0, progress: fresh(), challenge: true });
+    play(c, (n) => n.some((x) => x.type === 'task'));
+    expect(c.pointer).toBeNull();
   });
 
   it('dopóki głos mówi, nie ma nowych liter ani reakcji na pomyłki', () => {
