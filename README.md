@@ -34,8 +34,8 @@ Gra włącza pełny ekran po wybraniu trybu, a gdy ktoś z niego wyjdzie, staje 
 ## Literki
 
 - Każda wyprawa zaczyna się wyzwaniem: pięć liter dla Strażnika z rzędu bez pomyłki daje od razu bilet. Pomyłka zeruje licznik, a po trzeciej zaczyna się lekcja. Ona też kończy się biletem.
-- Lekcja uczy trzech liter: poznaj, znajdź wśród innych, ułóż słowo, nakarm Strażnika. Nie ma zegara ani przegranej.
-- Każda litera ma kilka kopii rozrzuconych daleko od siebie. Po trafieniu znikają wszystkie, a nowe pojawiają się, gdy głos skończy mówić.
+- Lekcja uczy trzech liter: poznaj każdą raz, wyłap wszystkie z planszy w kolejności, o którą prosi głos, ułóż słowo, nakarm Strażnika. Nie ma zegara ani przegranej.
+- Każda litera ma kilka kopii rozrzuconych daleko od siebie. Po trafieniu znikają wszystkie (przy czyszczeniu planszy tylko złapana), a nowe pojawiają się, gdy głos skończy mówić.
 - 11 wypraw obejmuje cały alfabet, najpierw wielkimi literami, potem małymi. Mylone litery idą zawsze pierwsze, a gdy są co najmniej trzy, następna wyprawa jest powtórką bez nowych liter.
 - Bilet przepada po 30 sekundach rundy albo gdy runda się skończy.
 - **Panel rodzica:** przytrzymaj logo w menu przez 3 sekundy. Są tam postępy, wybór wyprawy, nagrywanie głosu i arena bez biletu.

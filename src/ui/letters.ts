@@ -61,14 +61,16 @@ export class LettersUI {
     if (html !== this.last) this.h.ask.innerHTML = this.last = html;
   }
 
-  /** Wyzwanie: talerz na pięć liter i serduszka, czyli pozostałe próby. */
+  /** Gwiazdki: w wyzwaniu za litery z rzędu (obok serduszka, czyli próby), a przy czyszczeniu planszy za każdą złapaną. */
   private quiz(w: LetterWorld) {
     const e = this.h.quiz;
-    e.hidden = !w.challenge;
-    if (!w.challenge) return;
-    const done = Math.max(0, w.at) + (w.bubbles.length || w.at < 0 ? 0 : 1);
-    const html = `<span>${w.tasks.map((_, i) => `<i class="${i < done ? 'on' : ''}">⭐</i>`).join('')}</span><span>${
-      Array.from({ length: LCFG.tries }, (_, i) => `<i class="${i < w.tries ? 'on' : ''}">❤️</i>`).join('')}</span>`;
+    const clear = w.tasks.filter((t) => t.stage === 'clear');
+    const on = w.challenge || w.task?.stage === 'clear';
+    e.hidden = !on;
+    if (!on) return;
+    const all = w.challenge ? w.tasks.length : clear.length;
+    const done = w.challenge ? Math.max(0, w.at) + (w.bubbles.length || w.at < 0 ? 0 : 1) : all - w.bubbles.length;
+    const html = `<span>${Array.from({ length: all }, (_, i) => `<i class="${i < done ? 'on' : ''}">⭐</i>`).join('')}</span>${w.challenge ? `<span>${Array.from({ length: LCFG.tries }, (_, i) => `<i class="${i < w.tries ? 'on' : ''}">❤️</i>`).join('')}</span>` : ''}`;
     if (html !== this.lastQuiz) e.innerHTML = this.lastQuiz = html;
   }
 

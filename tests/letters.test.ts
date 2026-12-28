@@ -50,13 +50,13 @@ describe('wyprawa', () => {
       expect(w.phase, `wyprawa ${t}`).toBe('over');
       expect(news.at(-1)!.type).toBe('done');
       expect(w.elapsed).toBeLessThan(300);
-      expect(w.fed).toBeGreaterThanOrEqual(LCFG.feed - 1);
+      expect(w.fed).toBeGreaterThanOrEqual(LCFG.lessonFeed - 1);
     }
   });
 
   it('bez ruchu dziecka nic złego się nie dzieje, a po chwili jest podpowiedź', () => {
     const w = make();
-    play(w, (n) => n.some((x) => x.type === 'task' && x.task.stage === 'find'));
+    play(w, (n) => n.some((x) => x.type === 'task' && x.task.stage === 'word'));
     expect(w.hint).toBe(false);
     w.bubbles = w.bubbles.map((b) => ({ ...b, cool: 99 }));
     for (let i = 0; i < (LCFG.hintAfter + 1) / DT; i++) w.step(DT);
@@ -66,7 +66,7 @@ describe('wyprawa', () => {
 
   it('zła litera nie zabiera niczego, tylko się odbija', () => {
     const w = make();
-    play(w, (n) => n.some((x) => x.type === 'task' && x.task.stage === 'find'));
+    play(w, (n) => n.some((x) => x.type === 'task' && x.task.stage === 'word'));
     const beads = w.beads.length;
     const target = w.task!.letter;
     const news = play(w, (n) => n.filter((x) => x.type === 'wrong').length === 2, (l, t) => l !== t);
@@ -81,7 +81,7 @@ describe('wyprawa', () => {
   it('litery są rozrzucone daleko od siebie i od głowy, a każda ma kilka kopii', () => {
     for (let seed = 1; seed < 9; seed++) {
       const w = make(fresh(4), seed);
-      const news = play(w, (n) => n.some((x) => x.type === 'task' && x.task.stage === 'find'));
+      const news = play(w, (n) => n.some((x) => x.type === 'task' && x.task.stage === 'word'));
       expect(news.length).toBeGreaterThan(0);
       const count = new Map<string, number>();
       w.bubbles.forEach((b, i) => {
@@ -98,10 +98,30 @@ describe('wyprawa', () => {
     const w = make();
     play(w, (n) => n.some((x) => x.type === 'right'));
     expect(w.bubbles).toHaveLength(0);
-    play(w, (n) => n.some((x) => x.type === 'task' && x.task.stage === 'find'));
+    play(w, (n) => n.some((x) => x.type === 'task' && x.task.stage === 'word'));
     expect(w.bubbles.length).toBeGreaterThan(8);
     play(w, (n) => n.some((x) => x.type === 'right'));
     expect(w.bubbles).toHaveLength(0);
+  });
+
+  it('w lekcji każda litera pokazuje się raz, a potem plansza czyści się do zera', () => {
+    for (let trip = 0; trip < TRIPS; trip++) {
+      const w = make(fresh(trip), trip + 1);
+      const stages = w.tasks.map((t) => t.stage);
+      expect(stages.filter((s) => s === 'meet')).toHaveLength(w.letters.length);
+      const total = stages.filter((s) => s === 'clear').length;
+      expect(total).toBeGreaterThanOrEqual(w.letters.length * LCFG.copies);
+      play(w, (n) => n.some((x) => x.type === 'task' && x.task.stage === 'clear'));
+      for (let left = total; left > 0; left--) {
+        expect(w.bubbles).toHaveLength(left);
+        expect(w.pointer?.letter).toBe(w.task!.letter);
+        // Aż do ostatniej kolejki jest z czego wybierać.
+        if (left > w.letters.length) expect(new Set(w.bubbles.map((b) => b.letter)).size).toBeGreaterThan(1);
+        const news = play(w, (n) => n.some((x) => x.type === 'right'));
+        expect(news.some((n) => n.type === 'clean')).toBe(left === 1);
+        if (left > 1) play(w, (n) => n.some((x) => x.type === 'task'));
+      }
+    }
   });
 
   it('dopóki głos mówi, nie ma nowych liter ani reakcji na pomyłki', () => {
@@ -114,7 +134,7 @@ describe('wyprawa', () => {
     w.step(DT);
     expect(w.bubbles.length).toBeGreaterThan(0);
 
-    play(w, (n) => n.some((x) => x.type === 'task' && x.task.stage === 'find'));
+    play(w, (n) => n.some((x) => x.type === 'task' && x.task.stage === 'word'));
     const b = w.bubbles.find((x) => x.letter !== w.task!.letter)!;
     w.bubbles = [b];
     for (let i = 0; i < 0.5 / DT; i++) w.step(DT);
@@ -210,7 +230,7 @@ describe('postępy', () => {
     learn(pr, w);
     expect(pr).toEqual({ trip: 2, good: { T: 1 }, miss: { T: 0, E: 1 }, reviewed: false });
     const next = make(pr);
-    expect(next.tasks.some((t) => t.stage === 'find' && t.letter === 'E')).toBe(true);
+    expect(next.tasks.some((t) => t.stage === 'clear' && t.letter === 'E')).toBe(true);
   });
 
   it('jedna lub dwie mylone litery otwierają wyzwanie i lekcję', () => {
@@ -222,7 +242,7 @@ describe('postępy', () => {
       for (const l of LESSONS[5].letters) expect(w.tasks.map((t) => t.letter)).toContain(l);
       const lesson = make(pr, seed).tasks;
       expect(lesson.slice(0, 2).map((t) => [t.stage, t.letter])).toEqual([['meet', 'S'], ['meet', 'K']]);
-      expect(lesson.filter((t) => t.stage === 'find').slice(0, 2).map((t) => t.letter).sort()).toEqual(['K', 'S']);
+      expect(lesson.filter((t) => t.stage === 'clear' && t.letter === 'S')).toHaveLength(LCFG.copies);
     }
   });
 

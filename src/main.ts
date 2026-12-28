@@ -160,7 +160,7 @@ async function boot() {
   const ask = (t: Task, first: boolean, after = false) => {
     const l = t.letter;
     if (t.stage === 'meet') voice.say([P.prompt('this'), P.sound(l), P.example(l)], after);
-    else if (t.stage === 'find') voice.say([P.prompt('find'), P.sound(l), P.example(l)], after);
+    else if (t.stage === 'clear') voice.say([...(first ? [P.prompt('clear')] : []), P.prompt('find'), P.sound(l), P.example(l)], after);
     else if (t.stage === 'word') voice.say([...(t.pos ? [] : [P.prompt('build'), P.word(t.word!.text)]), P.prompt('find'), P.sound(l)], after);
     else voice.say([...(first ? [P.prompt('feed')] : []), P.prompt('give'), P.sound(l)], after);
   };
@@ -173,11 +173,11 @@ async function boot() {
     }
     if (n.type === 'task') {
       ask(n.task, n.first, true);
-      if (n.first) lui.banner(w.challenge ? (w.review ? 'Powtórka!' : 'Wyzwanie!') : { meet: 'Poznaj literki', find: 'Znajdź literkę', word: 'Ułóż słowo', feed: 'Nakarm Strażnika' }[n.task.stage]);
+      if (n.first) lui.banner(w.challenge ? (w.review ? 'Powtórka!' : 'Wyzwanie!') : { meet: 'Poznaj literki', clear: 'Wyłap wszystkie!', word: 'Ułóż słowo', feed: 'Nakarm Strażnika' }[n.task.stage]);
     } else if (n.type === 'right') {
       sound.eat(true);
-      const praise = !n.more && Math.random() < 0.4 ? [P.prompt(`good${1 + Math.floor(Math.random() * 3)}`)] : [];
-      voice.say(n.more ? [P.sound(n.letter), P.example(n.letter)] : [P.sound(n.letter), ...praise], true);
+      const praise = Math.random() < 0.4 ? [P.prompt(`good${1 + Math.floor(Math.random() * 3)}`)] : [];
+      voice.say([P.sound(n.letter), ...praise], true);
     } else if (n.type === 'wrong') {
       sound.boing();
       voice.say([P.prompt('this'), P.sound(n.letter), P.prompt('seek'), P.sound(n.target)]);
@@ -189,6 +189,9 @@ async function boot() {
       sound.boing();
       lui.banner('Poćwiczmy razem!', 2600);
       voice.say([P.prompt('this'), P.sound(n.letter), P.prompt('lesson')]);
+    } else if (n.type === 'clean') {
+      sound.kill();
+      lui.banner('✨ Czysto! ✨', 2300);
     } else if (n.type === 'word') {
       sound.kill();
       lui.banner(`${n.word.emoji} ${w.glyph(n.word.text)}`, 2500);

@@ -316,7 +316,7 @@ export class Renderer {
     this.iconPool.end();
 
     if (w instanceof LetterWorld) {
-      this.mark(this.leaderMark, w.hint ? w.goal : null, w);
+      this.mark(this.leaderMark, w.pointer, w);
     } else this.mark(this.leaderMark, leader === p ? null : leader, w);
     this.mark(this.bossMark, w.bossIn ? w.boss : null, w);
   }
@@ -428,13 +428,16 @@ export class Renderer {
     const { width, height } = this.app.screen;
     const x = this.world.x + s.x * this.zoom;
     const y = this.world.y + s.y * this.zoom;
-    if (x > 0 && x < width && y > 0 && y < height) return;
+    // W literkach bańka schowana pod paskiem i poleceniem też wymaga strzałki.
+    const top = w instanceof LetterWorld ? 235 : 200;
+    const covered = w instanceof LetterWorld && y < top - 30 && Math.abs(x - width / 2) < 250;
+    if (x > 0 && x < width && y > 0 && y < height && !covered) return;
     const a = Math.atan2(y - height / 2, x - width / 2);
     // Strzałka trzyma się elipsy w środku ekranu, z dala od paneli.
     out.visible = true;
     out.angle = a;
     out.x = width / 2 + Math.cos(a) * width * 0.4;
-    out.y = Math.max(200, height / 2 + Math.sin(a) * height * 0.3);
+    out.y = Math.max(top, height / 2 + Math.sin(a) * height * 0.3);
   }
 }
 

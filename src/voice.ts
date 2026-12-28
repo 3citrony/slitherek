@@ -8,6 +8,7 @@ const PROMPTS: Record<string, string> = {
   this: 'To jest',
   find: 'Znajdź',
   seek: 'Szukamy',
+  clear: 'Wyłap wszystkie literki!',
   build: 'Ułóż słowo',
   feed: 'Strażnik jest głodny! Nakarm go literami.',
   give: 'Daj mu',
