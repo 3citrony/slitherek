@@ -7,7 +7,7 @@ export class Sound {
   private combo = 0;
 
   /** Przeglądarki pozwalają włączyć dźwięk dopiero po geście użytkownika. */
-  unlock() {
+  unlock(): AudioContext {
     if (!this.ctx) {
       this.ctx = new AudioContext();
       this.out = this.ctx.createGain();
@@ -15,6 +15,7 @@ export class Sound {
       this.out.connect(this.ctx.destination);
     }
     if (this.ctx.state === 'suspended') void this.ctx.resume();
+    return this.ctx;
   }
 
   private tone(freq: number, to: number, dur: number, type: OscillatorType = 'sine', vol = 0.3, delay = 0) {
@@ -82,6 +83,10 @@ export class Sound {
   }
   fire() {
     this.noise(0.22, 420, 0.8);
+  }
+  /** Miękkie odbicie od złej litery: bez kary w brzmieniu. */
+  boing() {
+    this.tone(240, 360, 0.16, 'sine', 0.25);
   }
   tick() {
     this.tone(880, 880, 0.06, 'square', 0.09);

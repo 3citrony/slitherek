@@ -4,7 +4,7 @@ import type { Marker, Renderer } from '../render/renderer';
 import { SKIN_ORDER, SKINS, type MiscName } from '../render/textures';
 import type { Save } from '../storage';
 
-const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+export const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const num = (n: number) => Math.floor(n).toLocaleString('pl-PL');
 const clock = (t: number) => {
   const s = Math.ceil(t);
@@ -54,7 +54,7 @@ export class UI {
     return `<img src="${this.r.tex.icon[n]}" alt="">`;
   }
 
-  private screen(cls: string, html: string) {
+  screen(cls: string, html: string) {
     this.clear();
     const el = document.createElement('section');
     el.className = `screen ${cls}`;
@@ -81,7 +81,7 @@ export class UI {
     };
   }
 
-  menu(save: Save, on: { play(): void; change(): void; click(): void }) {
+  menu(save: Save, on: { letters(): void; arena(): void; album(): void; parent(): void; exit: (() => void) | null; change(): void; click(): void }) {
     this.removeHud();
     const el = this.screen('menu', `
       <header>
@@ -97,8 +97,13 @@ export class UI {
         <button class="icon" data-next aria-label="Następna skórka">${ICON.next}</button>
       </div>
       <div class="skins" role="radiogroup" aria-label="Skórka"></div>
-      <button class="big" data-play>Graj</button>
-      <div class="ups"></div>`);
+      <div class="modes">
+        <button class="big" data-letters><span>A B C</span>Literki</button>
+        <button class="big arena ${save.ticket ? '' : 'locked'}" data-arena>${save.ticket ? this.img('crown') : ICON.lock}Arena</button>
+      </div>
+      <p class="hint" role="status">${save.ticket ? 'Masz złoty bilet na jedną rundę areny!' : 'Bilet na arenę zdobędziesz w Literkach.'}</p>
+      <div class="ups"></div>
+      <nav><button class="soft" data-album>Moje literki</button>${on.exit ? '<button class="soft" data-exit>Wyjdź z gry</button>' : ''}</nav>`);
     const input = el.querySelector('input')!;
     input.value = save.name;
     input.oninput = () => {
@@ -153,11 +158,33 @@ export class UI {
     };
     refresh();
     this.muteButton(el.querySelector('[data-mute]')!, save, on.change);
-    el.querySelector<HTMLElement>('[data-play]')!.onclick = on.play;
-    this.onEnter(on.play);
+    el.querySelector<HTMLElement>('[data-letters]')!.onclick = on.letters;
+    const arena = el.querySelector<HTMLElement>('[data-arena]')!;
+    arena.onclick = () => {
+      on.arena();
+      if (save.ticket) return;
+      const hint = el.querySelector<HTMLElement>('.hint')!;
+      hint.classList.remove('nudge');
+      void hint.offsetWidth; // restart animacji
+      hint.classList.add('nudge');
+    };
+    el.querySelector<HTMLElement>('[data-album]')!.onclick = on.album;
+    const exit = el.querySelector<HTMLElement>('[data-exit]');
+    if (exit) exit.onclick = on.exit;
+    // Panel rodzica: przytrzymanie logo przez 3 sekundy.
+    const logo = el.querySelector<HTMLElement>('h1')!;
+    let hold = 0;
+    logo.onpointerdown = () => {
+      clearTimeout(hold);
+      hold = window.setTimeout(on.parent, 3000);
+      this.timers.push(hold);
+    };
+    logo.onpointerup = logo.onpointerleave = logo.onpointercancel = () => clearTimeout(hold);
+    logo.oncontextmenu = (e) => e.preventDefault();
+    this.onEnter(on.letters);
   }
 
-  private muteButton(b: HTMLElement, save: Save, change: () => void) {
+  muteButton(b: HTMLElement, save: Save, change: () => void) {
     const paint = () => {
       b.innerHTML = save.muted ? ICON.muted : ICON.sound;
       b.setAttribute('aria-label', save.muted ? 'Włącz dźwięk' : 'Wycisz dźwięk');
@@ -196,17 +223,54 @@ export class UI {
     this.onEnter(() => on.start(pick));
   }
 
-  pause(on: { resume(): void; quit(): void }) {
+  pause(on: { resume(): void; quit(): void; exit: (() => void) | null; quitLabel: string }) {
     const el = this.screen('pause', `
       <div class="panel">
         <h2>Pauza</h2>
         <p>Gra poczeka na Ciebie.</p>
         <button class="big" data-resume>Gramy dalej</button>
-        <button class="link" data-quit>Zakończ rundę</button>
+        <button class="link" data-quit>${on.quitLabel}</button>
+        ${on.exit ? '<button class="link" data-exit>Wyjdź z gry</button>' : ''}
       </div>`);
+    const exit = el.querySelector<HTMLElement>('[data-exit]');
+    if (exit) exit.onclick = on.exit;
     el.querySelector<HTMLElement>('[data-resume]')!.onclick = on.resume;
     el.querySelector<HTMLElement>('[data-quit]')!.onclick = on.quit;
     this.onEnter(on.resume);
+  }
+
+  confirmExit(note: string, on: { yes(): void; no(): void }) {
+    const el = this.screen('pause', `
+      <div class="panel">
+        <h2>Na pewno wychodzimy?</h2>
+        <p>${note}</p>
+        <button class="big" data-no>Zostaję</button>
+        <button class="link" data-yes>Wyjdź z gry</button>
+      </div>`);
+    el.querySelector<HTMLElement>('[data-yes]')!.onclick = on.yes;
+    el.querySelector<HTMLElement>('[data-no]')!.onclick = on.no;
+    this.onEnter(on.no);
+  }
+
+  /** Gdy przeglądarka nie pozwoliła grze zamknąć się samej. */
+  farewell(back: () => void) {
+    this.removeHud();
+    const el = this.screen('pause farewell', `
+      <div class="panel">
+        <h2>Do zobaczenia!</h2>
+        <p>Telefon nie pozwolił grze zamknąć się samej. Przesuń palcem od dolnej krawędzi w górę i przytrzymaj, a potem odrzuć podgląd gry do góry. Jeśli gra jest przypięta, najpierw ją odepnij.</p>
+        <button class="big" data-b>Wróć do gry</button>
+      </div>`);
+    el.querySelector<HTMLElement>('[data-b]')!.onclick = back;
+  }
+
+  mountHud(cls: string, html: string) {
+    this.removeHud();
+    const el = document.createElement('div');
+    el.className = `hud ${cls}`;
+    el.innerHTML = html;
+    this.root.append(el);
+    return el;
   }
 
   removeHud() {
@@ -217,10 +281,7 @@ export class UI {
 
   showHud(save: Save, on: { quit(): void; offer(): void; change(): void }) {
     this.clear();
-    this.removeHud();
-    const el = document.createElement('div');
-    el.className = 'hud';
-    el.innerHTML = `
+    const el = this.mountHud('', `
       <div class="top">
         <button class="icon" data-h="quit" aria-label="Zakończ rundę">${ICON.exit}</button>
         <div class="bar"><i data-h="fill"></i><span data-h="target"></span></div>
@@ -233,8 +294,7 @@ export class UI {
       <div class="count" data-h="count" hidden></div>
       <div class="banner" data-h="banner" hidden></div>
       <div class="mark leader" data-h="leader" hidden>${this.img('crown')}<i></i></div>
-      <div class="mark boss" data-h="boss" hidden>${this.img('skull')}<i></i></div>`;
-    this.root.append(el);
+      <div class="mark boss" data-h="boss" hidden>${this.img('skull')}<i></i></div>`);
     this.hud = el;
     el.querySelectorAll<HTMLElement>('[data-h]').forEach((e) => (this.h[e.dataset.h!] = e));
     this.h.quit.onclick = on.quit;
@@ -369,7 +429,7 @@ export class UI {
     this.onEnter(on.revive);
   }
 
-  results(r: ResultInfo, on: { again(): void; menu(): void }) {
+  results(r: ResultInfo, on: { again(): void; menu(): void; againLabel: string }) {
     this.removeHud();
     // Sześć wierszy wokół gracza, zawsze ze zwycięzcą na górze.
     const from = Math.max(1, Math.min(r.rank - 4, r.rows.length - 6));
@@ -385,7 +445,7 @@ export class UI {
         ${r.record ? '<p class="record">Nowy rekord!</p>' : ''}
         <ol>${idx.map((i) => `<li class="${r.rows[i].isPlayer ? 'me' : ''}"><i>${i + 1}.</i><img src="${this.r.tex.headIcon[r.rows[i].skin]}" alt=""><span>${esc(r.rows[i].name)}</span><b>${num(r.rows[i].level)}</b></li>`).join('')}</ol>
         <p class="earned">${coin()}+${num(r.coins)}</p>
-        <button class="big" data-a>Zagraj ponownie</button>
+        <button class="big" data-a>${on.againLabel}</button>
         <button class="link" data-m>Menu i ulepszenia</button>
       </div>`);
     el.querySelector<HTMLElement>('[data-a]')!.onclick = on.again;
@@ -396,9 +456,16 @@ export class UI {
 }
 
 const svg = (d: string) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
-const ICON = {
+export const ICON = {
   prev: svg('<path d="M15 5l-7 7 7 7"/>'),
   next: svg('<path d="M9 5l7 7-7 7"/>'),
+  pause: svg('<path d="M8 5v14M16 5v14"/>'),
+  repeat: svg('<path d="M4 12a8 8 0 1 1 2.5 5.8M4 19v-4.5h4.5"/>'),
+  lock: svg('<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>'),
+  play: svg('<path d="M7 5l12 7-12 7z"/>'),
+  stop: svg('<rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor"/>'),
+  mic: svg('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>'),
+  trash: svg('<path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/>'),
   exit: svg('<path d="M10 4H5v16h5M14 8l4 4-4 4M18 12H9"/>'),
   sound: svg('<path d="M4 9v6h4l5 4V5L8 9zM16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11"/>'),
   muted: svg('<path d="M4 9v6h4l5 4V5L8 9zM17 9.5l5 5M22 9.5l-5 5"/>'),

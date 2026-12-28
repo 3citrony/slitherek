@@ -1,6 +1,7 @@
 import type { UpgradeId } from './sim/config';
 import { CFG } from './sim/config';
 import { SKIN_COUNT } from './sim/names';
+import { LETTERS, type LetterProgress } from './sim/alphabet';
 
 export interface Save {
   name: string;
@@ -10,12 +11,16 @@ export interface Save {
   bossWins: number;
   muted: boolean;
   upgrades: Record<UpgradeId, number>;
+  letters: LetterProgress;
+  /** Bilet na jedną rundę areny, zdobywany w trybie literek. */
+  ticket: boolean;
 }
 
 const KEY = 'slitherek.v1';
 const fresh = (): Save => ({
   name: '', skin: 0, coins: 0, best: 0, bossWins: 0, muted: false,
   upgrades: { startLevel: 0, speed: 0, items: 0 },
+  letters: { trip: 0, good: {}, miss: {} }, ticket: false,
 });
 
 const int = (v: unknown, max: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.min(max, Math.floor(v))) : 0);
@@ -33,6 +38,12 @@ export function load(): Save {
     s.bossWins = int(d.bossWins, 1e6);
     s.muted = d.muted === true;
     for (const k of Object.keys(s.upgrades) as UpgradeId[]) s.upgrades[k] = int(d.upgrades?.[k], CFG.upgrades.max);
+    s.ticket = d.ticket === true;
+    s.letters.trip = int(d.letters?.trip, 1e6);
+    for (const { id } of LETTERS) {
+      s.letters.good[id] = int(d.letters?.good?.[id], 1e6);
+      s.letters.miss[id] = int(d.letters?.miss?.[id], 3);
+    }
   } catch {
     /* zostaje świeży zapis */
   }

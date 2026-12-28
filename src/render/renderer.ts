@@ -1,6 +1,7 @@
 import { Application, BitmapText, Container, Graphics, Sprite, Texture, TilingSprite } from 'pixi.js';
 import type { GameEvent, World } from '../sim/world';
 import type { Snake } from '../sim/snake';
+import { LCFG, LetterWorld } from '../sim/letters';
 import { makeTextures, paintSnake, skinColor, U, type SkinTextures, type Textures } from './textures';
 
 export const FONT = 'Baloo 2';
@@ -68,6 +69,8 @@ export class Renderer {
   private camX = 0;
   private camY = 0;
   private trailT = 0;
+  private glyphs = new Map<string, Texture>();
+  private bubbleTex!: Texture;
   private calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   async init(host: HTMLElement) {
@@ -81,6 +84,7 @@ export class Renderer {
     });
     host.appendChild(this.app.canvas);
     this.tex = makeTextures();
+    this.bubbleTex = drawBubble();
     this.floor = new TilingSprite({ texture: this.tex.floor, width: 100, height: 100 });
     this.app.stage.addChild(this.floor, this.world, this.labelLayer);
     const layer = () => this.world.addChild(new Container());
@@ -99,7 +103,7 @@ export class Renderer {
     this.popups.length = 0;
     this.camX = w.player.x;
     this.camY = w.player.y;
-    this.zoom = this.targetZoom(w.player);
+    this.zoom = this.targetZoom(w);
     const h = w.half;
     this.border.clear();
     this.border.rect(-h - 1500, -h - 1500, 2 * h + 3000, 1500).rect(-h - 1500, h, 2 * h + 3000, 1500);
@@ -108,8 +112,11 @@ export class Renderer {
     this.border.rect(-h, -h, 2 * h, 2 * h).stroke({ color: 0xff3b4e, width: 16, alpha: 0.85 });
   }
 
-  private targetZoom(p: Snake) {
+  private targetZoom(w: World) {
+    const p = w.player;
     const { width, height } = this.app.screen;
+    // Literki są duże i blisko; na szerokim ekranie trzeba oddalić, żeby zmieściła się wysokość.
+    if (w instanceof LetterWorld) return Math.sqrt(width * height) / (width > height ? 900 : 620);
     const view = (620 + 13 * p.r) * (p.speedT > 0 ? 1.12 : 1);
     return Math.sqrt(width * height) / view;
   }
@@ -196,7 +203,7 @@ export class Renderer {
     const { width, height } = this.app.screen;
     const m = this.tex.misc;
 
-    this.zoom += (this.targetZoom(p) - this.zoom) * Math.min(1, dt * 2.5);
+    this.zoom += (this.targetZoom(w) - this.zoom) * Math.min(1, dt * 2.5);
     const k = Math.min(1, dt * 14);
     this.camX += (p.x - this.camX) * k;
     this.camY += (p.y - this.camY) * k;
@@ -280,11 +287,13 @@ export class Renderer {
       this.fx.next(q.tex, q.x, q.y, (q.size / 60) * (q.grow ? 1 : 0.4 + 0.6 * t), 0, q.color, t);
     }
     this.particles = this.particles.filter((q) => q.life > 0);
+    if (w instanceof LetterWorld) this.letters(w);
     this.fx.end();
 
     this.labelLayer.visible = this.names;
     const toScreen = (x: number, y: number) => [this.world.x + x * z, this.world.y + y * z] as const;
-    for (const s of order) {
+    // W literkach poziomy i imiona tylko by rozpraszały.
+    for (const s of w instanceof LetterWorld ? [] : order) {
       if (!inView(s.x, s.y, s.r * 3)) continue;
       const [x, y] = toScreen(s.x, s.y);
       const size = Math.max(12, Math.min(26, 9 + s.r * z * 0.42));
@@ -306,7 +315,10 @@ export class Renderer {
     for (let i = this.labelI; i < this.labels.length; i++) this.labels[i].visible = false;
     this.iconPool.end();
 
-    this.mark(this.leaderMark, leader === p ? null : leader, w);
+    if (w instanceof LetterWorld) {
+      const goal = w.hint ? w.bubbles.find((b) => b.letter === w.task?.letter) : null;
+      this.mark(this.leaderMark, goal ?? null, w);
+    } else this.mark(this.leaderMark, leader === p ? null : leader, w);
     this.mark(this.bossMark, w.bossIn ? w.boss : null, w);
   }
 
@@ -343,6 +355,37 @@ export class Renderer {
     }
   }
 
+  /** Bańki z literami, litery na ciele węża i te lecące do Strażnika. */
+  private letters(w: LetterWorld) {
+    const put = (l: string, x: number, y: number, r: number, tint: number, alpha = 1) => {
+      this.fx.next(this.bubbleTex, x, y, r / 120, 0, tint, alpha);
+      this.fx.next(this.glyph(w.glyph(l)), x, y, r / 120, 0, 0xffffff, alpha);
+    };
+    const p = w.player;
+    // Przy karmieniu zebrane litery bledną, żeby nie myliły się z tymi do złapania.
+    for (let i = w.beads.length - 1; i >= 0; i--) {
+      const k = 3 + i * 2;
+      if (k < p.n) put(w.beads[i].letter, p.sx[k], p.sy[k], p.r * 0.78, w.beads[i].tint, w.task?.stage === 'feed' ? 0.4 : 0.9);
+    }
+    for (const b of w.bubbles) {
+      const grow = Math.min(1, b.age / 0.3);
+      const r = LCFG.bubble * (0.3 + 0.7 * grow) * (1 + Math.sin(this.time * 2.4 + b.tint) * 0.03);
+      if (w.hint && b.letter === w.task?.letter) {
+        const t = 0.5 + 0.5 * Math.sin(this.time * 5);
+        this.fx.next(this.tex.misc.glow, b.x, b.y, (r / 94) * (2 + t * 0.5), 0, 0xffe066, 0.9);
+        this.fx.next(this.tex.misc.ring, b.x, b.y, (r / 84) * (1.08 + t * 0.2), 0, 0xffe066, 1);
+      }
+      put(b.letter, b.x, b.y, r, b.tint, 0.3 + 0.7 * grow);
+    }
+    for (const f of w.flying) put(f.letter, f.x, f.y, LCFG.bubble * (1 - f.t * 0.5), f.tint);
+  }
+
+  private glyph(l: string) {
+    let t = this.glyphs.get(l);
+    if (!t) this.glyphs.set(l, (t = drawGlyph(l)));
+    return t;
+  }
+
   /** Paszcza otwiera się, gdy tuż przed głową jest coś do zjedzenia. */
   private mouthOpen(w: World, s: Snake) {
     if (s.frozenT > 0) return false;
@@ -350,6 +393,8 @@ export class Renderer {
     const reach = s.r * 2.6;
     const ax = s.x + Math.cos(s.angle) * s.r * 1.6;
     const ay = s.y + Math.sin(s.angle) * s.r * 1.6;
+    if (w instanceof LetterWorld)
+      return w.bubbles.some((b) => b.letter === w.task?.letter && Math.hypot(b.x - ax, b.y - ay) < reach + LCFG.bubble * 0.6);
     for (const o of w.orbs) if (Math.abs(o.x - ax) < reach && Math.abs(o.y - ay) < reach) return true;
     for (const t of w.snakes) {
       if (t === s || !t.alive || t.level >= s.level) continue;
@@ -377,7 +422,7 @@ export class Renderer {
     l.alpha = alpha;
   }
 
-  private mark(out: Marker, s: Snake | null, w: World) {
+  private mark(out: Marker, s: { x: number; y: number } | null, w: World) {
     out.visible = false;
     if (!s || w.phase !== 'running') return;
     const { width, height } = this.app.screen;
@@ -391,4 +436,53 @@ export class Renderer {
     out.x = width / 2 + Math.cos(a) * width * 0.4;
     out.y = Math.max(200, height / 2 + Math.sin(a) * height * 0.3);
   }
+}
+
+function canvas(size: number) {
+  const c = document.createElement('canvas');
+  c.width = c.height = size;
+  const g = c.getContext('2d')!;
+  g.translate(size / 2, size / 2);
+  return [c, g] as const;
+}
+
+/** Biała bańka o promieniu 120, barwiona przy rysowaniu. */
+function drawBubble() {
+  const [c, g] = canvas(256);
+  const f = g.createRadialGradient(-30, -40, 10, 0, 0, 122);
+  f.addColorStop(0, '#ffffff');
+  f.addColorStop(0.75, '#dcdcdc');
+  f.addColorStop(1, '#b4b4b4');
+  g.fillStyle = f;
+  g.beginPath();
+  g.arc(0, 0, 118, 0, 7);
+  g.fill();
+  g.lineWidth = 7;
+  g.strokeStyle = '#ffffff';
+  g.stroke();
+  g.fillStyle = '#ffffffc0';
+  g.beginPath();
+  g.ellipse(-52, -72, 30, 15, -0.6, 0, 7);
+  g.fill();
+  return Texture.from(c);
+}
+
+function drawGlyph(l: string) {
+  const [c, g] = canvas(256);
+  g.font = `800 168px "${FONT}"`;
+  g.textAlign = 'center';
+  g.textBaseline = 'alphabetic';
+  // Wyśrodkowanie według kształtu, żeby ogonki i kreski nie przesuwały litery z bańki.
+  const m = g.measureText(l);
+  const h = m.actualBoundingBoxAscent + m.actualBoundingBoxDescent;
+  const k = Math.min(1, 176 / h);
+  g.scale(k, k);
+  const y = (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2;
+  g.lineJoin = 'round';
+  g.lineWidth = 22;
+  g.strokeStyle = '#141830';
+  g.strokeText(l, 0, y);
+  g.fillStyle = '#ffffff';
+  g.fillText(l, 0, y);
+  return Texture.from(c);
 }
