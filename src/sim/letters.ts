@@ -14,23 +14,24 @@ export const LCFG = {
   talkMax: 6, // najdłuższe czekanie na koniec wypowiedzi
   hintAfter: 15, // sekundy szukania do podpowiedzi
   hintMistakes: 2,
-  meet: 3, // ile baniek z nową literą
-  finds: 2, // ile razy szukamy każdej nowej litery
+  copies: 2, // ile razy każda litera lekcji jest na planszy do wyczyszczenia
   reviews: 3,
   hard: 3, // tyle mylonych liter daje osobną wyprawę z powtórką
-  feed: 5,
+  feed: 5, // litery w wyzwaniu
+  lessonFeed: 3, // litery dla Strażnika na koniec lekcji
   tries: 3, // tyle pomyłek w wyzwaniu, zanim zacznie się lekcja
 };
 
-export type Stage = 'meet' | 'find' | 'word' | 'feed';
-export interface Task { stage: Stage; letter: string; need: number; others: number; word?: Word; pos?: number }
+export type Stage = 'meet' | 'clear' | 'word' | 'feed';
+export interface Task { stage: Stage; letter: string; others: number; word?: Word; pos?: number }
 export interface Bubble { letter: string; x: number; y: number; vx: number; vy: number; age: number; tint: number; cool: number }
 /** Bańka, która znika po trafieniu właściwej litery; t od 0 do 1. */
 export interface Fading { bubble: Bubble; t: number }
 export interface Flying { letter: string; x: number; y: number; t: number; tint: number }
 export type LetterNews =
   | { type: 'task'; task: Task; first: boolean }
-  | { type: 'right'; letter: string; more: boolean }
+  | { type: 'right'; letter: string }
+  | { type: 'clean' }
   | { type: 'wrong'; letter: string; target: string }
   | { type: 'word'; word: Word }
   | { type: 'slip'; letter: string; target: string; left: number }
@@ -80,7 +81,6 @@ export class LetterWorld extends World {
   private gap = 0.6;
   private search = 0;
   private mistakes = 0;
-  private eaten = 0;
 
   constructor(opts: LetterOptions) {
     super({ seed: opts.seed, name: opts.name, skin: opts.skin, bots: 0, half: LCFG.half, speedMul: LCFG.speedMul });
@@ -138,35 +138,31 @@ export class LetterWorld extends World {
     const old = this.reviews(pr, LCFG.feed - fresh.length);
     const list = [...old.filter((l) => pr.miss[l]), ...fresh, ...old.filter((l) => !pr.miss[l])];
     for (let i = 0; list.length < LCFG.feed; i++) list.push(fresh[i % fresh.length]);
-    return list.map((letter) => ({ stage: 'feed', letter, need: 1, others: 3 }));
+    return list.map((letter) => ({ stage: 'feed', letter, others: 3 }));
   }
 
   private plan(pr: LetterProgress): Task[] {
     const fresh = this.letters;
     const review = this.reviews(pr, LCFG.reviews);
     const hard = review.filter((l) => pr.miss[l]);
-    // Mylone litery przypominamy na początku, ale krócej niż nowe.
-    const out: Task[] = [
-      ...hard.map((letter): Task => ({ stage: 'meet', letter, need: 1, others: 0 })),
-      ...fresh.map((letter): Task => ({ stage: 'meet', letter, need: LCFG.meet, others: 0 })),
-    ];
-    const add = (stage: Stage, list: string[], others: (i: number) => number, keep = 0) => {
-      // Ta sama litera nie pojawia się dwa razy z rzędu, jeśli da się tego uniknąć.
-      for (let i = 1; i < list.length; i++) {
-        if (list[i] !== list[i - 1]) continue;
-        const j = list.findIndex((l, k) => k >= keep && l !== list[i] && list[k - 1] !== list[i] && list[k + 1] !== list[i]);
-        if (j >= 0) [list[i], list[j]] = [list[j], list[i]];
-      }
-      list.forEach((letter, i) => out.push({ stage, letter, need: 1, others: others(i) }));
-    };
-    const finds: string[] = [...hard];
-    for (let i = 0; i < LCFG.finds; i++) finds.push(...this.shuffle([...fresh]));
-    add('find', finds.concat(this.shuffle(review.filter((l) => !pr.miss[l]))), (i) => (i < 3 ? 2 : i < 6 ? 3 : 4), hard.length);
+    // Każdą literę pokazujemy raz, mylone najpierw.
+    const out: Task[] = [...hard, ...fresh].map((letter) => ({ stage: 'meet', letter, others: 0 }));
+    // Na planszy nie ma dwóch liter, które brzmią tak samo.
+    const set: string[] = [];
+    for (const l of [...hard, ...fresh, ...review]) if (!set.includes(l) && !set.some((o) => soundsLike(o, l))) set.push(l);
+    const again = set.filter((l) => hard.includes(l) || fresh.includes(l));
+    // Pełne kolejki po sobie: do ostatniej rundy na planszy jest z czego wybierać.
+    let last = '';
+    for (let i = 0; i < LCFG.copies; i++) {
+      const round = this.shuffle([...(i ? again : set)]);
+      if (round[0] === last) round.push(round.shift()!);
+      for (const letter of round) out.push({ stage: 'clear', letter, others: 0 });
+      last = round[round.length - 1];
+    }
     const word = this.pickWord();
-    [...word.text].forEach((letter, pos) => out.push({ stage: 'word', letter, need: 1, others: 2, word, pos }));
+    [...word.text].forEach((letter, pos) => out.push({ stage: 'word', letter, others: 2, word, pos }));
     const menu = this.shuffle([...fresh]);
-    while (menu.length < LCFG.feed) menu.push(...this.shuffle([...fresh]));
-    add('feed', menu.slice(0, LCFG.feed), () => 3);
+    for (let i = 0; i < LCFG.lessonFeed; i++) out.push({ stage: 'feed', letter: menu[i % menu.length], others: 3 });
     return out;
   }
 
@@ -222,6 +218,10 @@ export class LetterWorld extends World {
     return this.talking && this.talkT < LCFG.talkMax;
   }
 
+  /** Bańka, do której prowadzi strzałka: po podpowiedzi albo zawsze przy czyszczeniu planszy. */
+  get pointer(): Bubble | null {
+    return !this.resting && (this.hint || this.task?.stage === 'clear') ? this.goal : null;
+  }
   /** Najbliższa bańka z szukaną literą. */
   get goal(): Bubble | null {
     const p = this.player;
@@ -237,8 +237,6 @@ export class LetterWorld extends World {
   private next() {
     this.resting = false;
     const before = this.task;
-    // To samo zadanie trwa, dopóki nie zjedzono potrzebnej liczby liter.
-    if (before && this.eaten < before.need) return this.scatter(before);
     this.at++;
     const t = this.task;
     if (!t) {
@@ -246,11 +244,13 @@ export class LetterWorld extends World {
       this.finish('time');
       return;
     }
-    this.eaten = this.mistakes = 0;
+    this.mistakes = 0;
     this.slipped = false;
     this.hint = t.stage === 'meet';
     if (t.stage === 'feed' && !this.boss.alive) this.inviteGuest();
-    this.scatter(t);
+    this.search = 0;
+    // Przy czyszczeniu plansza zostaje ta sama, ubywa tylko złapanych liter.
+    if (t.stage !== 'clear' || before?.stage !== 'clear') this.scatter(t);
     this.news.push({ type: 'task', task: t, first: before?.stage !== t.stage });
   }
 
@@ -258,7 +258,6 @@ export class LetterWorld extends World {
   private scatter(t: Task) {
     const p = this.player;
     const lim = this.half - LCFG.bubble - 10;
-    this.search = 0;
     this.bubbles = [];
     const spots: { x: number; y: number; d: number }[] = [];
     for (let i = 0; i < 600; i++) {
@@ -270,10 +269,15 @@ export class LetterWorld extends World {
     }
     const pool = this.shuffle([...new Set([...this.letters, ...knownBefore(this.trip)])]
       .filter((l) => l !== t.letter && !soundsLike(l, t.letter)));
+    const board = t.stage === 'clear' ? this.shuffle(this.tasks.filter((x) => x.stage === 'clear').map((x) => x.letter)) : null;
     const kinds = [t.letter, ...pool.slice(0, t.others)];
     // Od najbliższych miejsc: w każdej kolejnej grupie jest cały zestaw liter, więc właściwa nigdy nie jest daleko.
     spots.sort((a, b) => a.d - b.d);
     let set: string[] = [];
+    if (board) {
+      set = board;
+      spots.length = Math.min(spots.length, board.length);
+    }
     for (const { x, y } of spots) {
       if (!set.length) set = this.shuffle([...kinds]);
       // Kolor jest losowy, żeby dziecko rozpoznawało kształt, a nie barwę.
@@ -322,7 +326,7 @@ export class LetterWorld extends World {
         b.vx = Math.cos(a) * 560;
         b.vy = Math.sin(a) * 560;
         b.cool = 1;
-        if (this.hushed) continue;
+        if (this.hushed || this.search < 0.3) continue;
         this.mistakes++;
         this.score.set(t.letter, false);
         this.events.push({ type: 'block', x: b.x, y: b.y, r: 24, player: false });
@@ -330,19 +334,22 @@ export class LetterWorld extends World {
         this.news.push({ type: 'wrong', letter: b.letter, target: t.letter });
         continue;
       }
-      // Razem ze zjedzoną literą od razu znikają wszystkie pozostałe.
-      this.fading = this.bubbles.filter((o) => o !== b).map((bubble) => ({ bubble, t: 0 }));
-      this.bubbles = [];
-      this.eaten++;
+      const clear = t.stage === 'clear';
+      // Razem ze zjedzoną literą od razu znikają wszystkie pozostałe, chyba że to czyszczenie planszy.
+      if (!clear) this.fading = this.bubbles.filter((o) => o !== b).map((bubble) => ({ bubble, t: 0 }));
+      this.bubbles = clear ? this.bubbles.filter((o) => o !== b) : [];
+      this.hint = false;
       this.resting = true;
       this.gap = LCFG.gap;
       this.events.push({ type: 'pickup', x: b.x, y: b.y, kind: 'level' });
       if (t.stage === 'feed') this.flying.push({ letter: b.letter, x: b.x, y: b.y, t: 0, tint: b.tint });
       else this.beads.push({ letter: b.letter, tint: b.tint });
-      const more = this.eaten < t.need;
-      this.news.push({ type: 'right', letter: b.letter, more });
-      if (more) return;
+      this.news.push({ type: 'right', letter: b.letter });
       if (t.stage !== 'meet' && !this.score.has(t.letter)) this.score.set(t.letter, true);
+      if (clear && !this.bubbles.length) {
+        this.news.push({ type: 'clean' });
+        this.gap = LCFG.wordGap;
+      }
       if (t.word && t.pos === t.word.text.length - 1) {
         this.news.push({ type: 'word', word: t.word });
         this.gap = LCFG.wordGap;
